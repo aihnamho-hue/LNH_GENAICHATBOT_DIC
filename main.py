@@ -26,7 +26,7 @@ load_dotenv()
 
 # 배포 확인용 버전 — 화면 좌측 상태줄과 서버 로그에 표시됨 (버전 올릴 때 날짜도 갱신!)
 # ※ 변경 이력은 개발일지_CHANGELOG.md에 버전·날짜별로 기록할 것 (박사 논문 개발 기록용)
-APP_VERSION = "v164"
+APP_VERSION = "v165"
 APP_DATE = "2026-08-17"
 
 app = FastAPI()
@@ -905,6 +905,40 @@ INTV_SEC_FLOOR = 20                         # 짧은 턴이 몰릴 때를 위한
 #   끼어들면 순서가 뒤집힌다 — 학습자가 스스로 해낼 수 있었던 것까지 지시받은 것이 된다.
 INTV_WARMUP = 2
 IDC_SCORED_KEYS = [e["key"] for e in IDC_TRAINABLE]
+
+# ── ★★ v165 — 점수 환산을 바꾼다 (판정은 그대로) ─────────────────
+#   학습자들이 점수가 너무 짜다고 느꼈다. 원인은 판정이 아니라 **환산**이었다.
+#     ① 잘함 2·보통 1·연습 0 으로 셌다 → 여덟 요소가 모두 '보통'이면 50점.
+#     ② 기회가 없던 요소도 '보통'으로 셌다 → 말이 한 번도 안 막힌 학습자가
+#        '의사소통 단절 수정'에서 반만 받았다. 할 일이 없었을 뿐인데.
+#   그래서 판정(상·중·하)은 그대로 두고, 점수로 바꾸는 방식만 바꾼다.
+#     · 잘함 100 · 보통 75 · 연습 50 으로 바꿔 **평균**을 낸다.
+#     · 기회가 없을 수 있는 두 요소(단절 수정·의사소통 전략)는 기회가 없었으면
+#       '—'(na)로 두고 평균에서 뺀다. 논문 평가 기준표의 NA 처리(/24 → /21)와 같은 생각이다.
+#       나머지 요소는 대화를 하면 늘 기회가 있으므로 na 를 받지 않는다.
+#   점수 방식이 바뀐 시점을 연구 자료에서 가를 수 있게 IDC_SCORE_VER 를 함께 저장한다.
+#     1 = v164 까지(잘함 2·보통 1·연습 0, 기회 없음=보통)   2 = v165 부터
+IDC_GRADE_PTS = {"hi": 100, "mid": 75, "lo": 50}
+IDC_NA_OK = ("repair", "strategy")
+IDC_SCORE_VER = 2
+
+
+def _idc_grade_of(key: str, grade) -> str | None:
+    """모델이 준 판정을 받아들일 꼴로 고른다. na 는 기회가 없을 수 있는 두 요소에만 허락한다."""
+    if grade in IDC_GRADE_PTS:
+        return grade
+    if grade == "na":
+        return "na" if key in IDC_NA_OK else "mid"
+    return None
+
+
+def _idc_total(items: list) -> int:
+    """점수에 드는 요소(scored)만 잘함 100·보통 75·연습 50 으로 바꿔 평균. 반올림은 사사오입."""
+    pts = [IDC_GRADE_PTS[i["grade"]] for i in (items or [])
+           if i.get("scored") and i.get("grade") in IDC_GRADE_PTS]
+    return int(sum(pts) / len(pts) + 0.5) if pts else 0
+
+
 # 발화 연습(한 차례 주고받기)으로 실제로 기를 수 있는 요소만.
 # 'stage'(기능 단계의 조직)는 대화 전체의 흐름이라 한 문장 연습의 목표가 될 수 없다.
 EXPR_IDC_KEYS = [k for k in IDC_SCORED_KEYS if k != "stage"]
@@ -1610,6 +1644,79 @@ def _hint_trim(t: str, cap: int = 150) -> str:
         if i >= cap // 2:
             return cut[:i + len(sep)].strip()
     return cut.rstrip(" ,·") + "…"
+
+
+def _hint_pick(data, native: str = "") -> tuple:
+    """★ v165 — 도움말 응답에서 (제안 하나, 그 번역)을 꺼낸다.
+
+    새 꼴은 {"hint": "...", "tr": "..."} 이다. 모델이 옛 꼴 {"hints": [...]} 로 답해도
+    첫째 것을 받는다. 화면 언어가 한국어(native 없음)면 번역은 늘 비운다 —
+    한국어를 한국어로 '번역'한 줄이 붙으면 같은 말이 두 번 보인다.
+    번역이 한국어 원문과 똑같으면(모델이 옮기지 않고 베꼈으면) 그것도 비운다.
+    """
+    if not isinstance(data, dict):
+        return "", ""
+    raw = data.get("hint")
+    if not _clean_str(raw, 200):
+        lst = data.get("hints") or []
+        raw = next((h for h in lst if _clean_str(h, 200)), "") if isinstance(lst, list) else ""
+    hint = _hint_trim(_clean_str(raw, 200))
+    tr = _clean_str(data.get("tr"), 300) if (native and hint) else ""
+    if tr and tr.strip() == hint.strip():
+        tr = ""
+    return hint, tr
+
+
+# ── ★ v165 — 부정확한 발화에 너그러운 판정 ─────────────────────────────
+#   받아쓰기는 「한국어」로 지정해도(v164) 억양이 강한 말을 일본어·러시아어·싱할라어·
+#   태국어 같은 글자 조각으로 적을 때가 있다(2026-11 대화에서도 확인). 호아랑은 소리를
+#   직접 들어 제대로 대답하는데, **판정 모델은 그 깨진 글자를 읽는다.** 그래서
+#     · 외국 글자를 「모국어로 말해 봤다」(qNative)로 잘못 세고,
+#     · 알아볼 수 없는 말로 보고 점수를 깎았다(6점이 나온 판이 있다).
+#   판정 모델에 넘기는 **사본에서만** 학습자 말의 외국 글자 덩어리를 [잘 안 들림]으로 바꾸고,
+#   감점하지 말고 상대의 대답을 보고 짐작하라고 이른다. 기록 파일·말풍선은 들린 그대로다.
+JUDGE_UNHEARD = "[잘 안 들림]"
+JUDGE_LENIENT_NOTE = (
+    "[★ 받아쓰기에 대하여 — 너그럽게 판정하라]\n"
+    "- 학습자의 말은 소리를 글자로 받아쓴 것이라 틀린 글자가 많다. "
+    "철자·띄어쓰기·발음 때문에 생긴 오류는 감점하지 마라.\n"
+    f"- {JUDGE_UNHEARD}은 학습자가 한국어로 말했는데 받아쓰기가 놓친 자리다. "
+    "학습자가 외국어를 쓴 것이 아니다.\n"
+    "  ★ 모국어를 썼다고 보지 마라. 알아들을 수 없는 말을 했다고 감점하지도 마라.\n"
+    "  상대(호아랑)가 바로 다음에 한 대답을 보고 학습자가 무슨 말을 했는지 짐작해서 판정하라.\n"
+    f"  예) 학습자: {JUDGE_UNHEARD} / 상대: 12월이요? 동지 말씀이세요?\n"
+    "      → 학습자는 12월의 명절(동지)에 대해 말한 것이다.\n"
+)
+
+
+def _is_hangul(ch: str) -> bool:
+    return ("가" <= ch <= "힣" or "ㄱ" <= ch <= "ㆎ"
+            or "ᄀ" <= ch <= "ᇿ")
+
+
+def _judge_mask(text: str) -> str:
+    """판정 모델에 넘길 학습자 말 — 한글이 없는 외국 글자 덩어리를 [잘 안 들림] 하나로 바꾼다.
+
+    · 한글이 섞인 낱말은 그대로 둔다(「TV를」 「카페에서」).
+    · 대문자 로마자 세 글자 이하(OK·TV·SNS 같은 줄임말)는 그대로 둔다.
+    · 이어진 외국 덩어리는 사이의 문장부호까지 묶어 한 번만 표시한다.
+    """
+    out, run = [], False
+    for tok in (text or "").split():
+        letters = [c for c in tok if c.isalpha()]
+        if not letters:                       # 문장부호·숫자만 — 외국 덩어리 안이면 삼킨다
+            if not run:
+                out.append(tok)
+            continue
+        has_ko = any(_is_hangul(c) for c in letters)
+        abbr = (len(letters) <= 3 and all(c.isascii() and c.isupper() for c in letters))
+        if has_ko or abbr:
+            out.append(tok)
+            run = False
+        elif not run:
+            out.append(JUDGE_UNHEARD)
+            run = True
+    return " ".join(out)
 
 
 def _cue_missing(plan: dict) -> list:
@@ -3463,6 +3570,54 @@ async function play(voice, btn) {{
 }}
 </script>"""
     return HTMLResponse(html)
+
+
+# ── ★ v165 — 호아랑 말풍선 번역 ─────────────────────────────────
+#   채팅에서 호아랑의 말풍선을 누르면 학습자가 고른 화면 언어로 바뀌고,
+#   한 번 더 누르면 한국어로 돌아온다. 전환은 화면이 맡고 서버는 번역만 한다.
+#   · 같은 문장은 다시 부르지 않게 재워 둔다(화면도 따로 재워 둔다).
+#   · 한국어 화면(lang=ko)이나 모르는 언어 코드는 번역하지 않는다 — 비용 0.
+#   · 600자까지만 받는다. 말풍선 하나가 이보다 길 일은 없다.
+_TR_CACHE: dict = {}
+_TR_CACHE_MAX = 600
+
+
+def _tr_prompt(text: str, native: str) -> str:
+    return f"""아래는 한국어 학습자와 대화하는 챗봇 「호아랑」이 한 말이다.
+학습자가 뜻을 알 수 있게 {native}로 번역하라.
+- 뜻을 그대로 자연스럽게 옮겨라. 설명·주석·괄호 풀이를 붙이지 마라.
+- 「호아랑」 같은 이름은 소리 나는 대로 옮겨라.
+- 번역문만 tr 에 넣어라.
+[한국어]
+{text}
+JSON만 출력: {{"tr":""}}"""
+
+
+@app.post("/translate")
+async def translate_line(request: Request):
+    """호아랑 말풍선 한 개 → 화면 언어 번역. 실패하면 ok=false (화면은 한국어를 그대로 둔다)."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    text = _clean_str(body.get("text"), 600)
+    lang = _clean_str(body.get("lang"), 5).lower()
+    native = LANG_NAMES.get(lang, "")
+    if not text or not native:
+        return {"ok": False, "tr": ""}
+    key = (lang, text)
+    if key in _TR_CACHE:
+        return {"ok": True, "tr": _TR_CACHE[key], "cached": True}
+    data = await _gen_json(_tr_prompt(text, native), timeout_s=10.0, temperature=0.2)
+    tr = _clean_str(data.get("tr"), 1200) if isinstance(data, dict) else ""
+    if not tr or tr == text:
+        return {"ok": False, "tr": ""}
+    _TR_CACHE[key] = tr
+    while len(_TR_CACHE) > _TR_CACHE_MAX:
+        _TR_CACHE.pop(next(iter(_TR_CACHE)))
+    return {"ok": True, "tr": tr}
 
 
 @app.post("/tts")
@@ -5531,7 +5686,9 @@ async def _handle_session(websocket: WebSocket):
                           else ('상대(' + rp_plan['ai_role'] + ')')
                 else:
                     who = '학습자' if m['role'] == 'user' else '상대'
-                return f"{who}: {m['text'].strip()}"
+                # ★ v165 — 학습자 말의 깨진 외국 글자는 [잘 안 들림]으로 (판정용 사본만)
+                txt = _judge_mask(m['text'].strip()) if m['role'] == 'user' else m['text'].strip()
+                return f"{who}: {txt}"
 
             def _make_transcript():
                 """전체와 '새로 늘어난 부분'을 **따로** 돌려준다.
@@ -5569,6 +5726,7 @@ async def _handle_session(websocket: WebSocket):
             prompt = f"""다음은 한국어 학습자의 대화 기록이다.
 {task_line}
 
+{JUDGE_LENIENT_NOTE}
 [기능단계 목록]
 {stages_txt}
 
@@ -5725,10 +5883,16 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
     #     ㄴ) 9초 안에 못 만들면 「추천 표현이 없어요」가 떴으며,
     #     ㄷ) 넛지가 알린 것과 도움말이 따로 놀 때가 있었다.
     #   이제 넛지를 띄우면서 곧바로 만들어 여기에 재워 둔다. 누르면 **곧바로** 나온다.
-    hint_cache = {"items": [], "qid": "", "stage": "", "turn": -9, "at": 0.0}
+    hint_cache = {"items": [], "tr": [], "qid": "", "stage": "", "turn": -9, "at": 0.0}
 
     async def send_hints(prefetch: bool = False):
-        """🪜 도움말: 지금 대화 맥락에서 학습자의 '다음 턴'에 쓸 발화 2개 제안.
+        """🪜 도움말: 지금 대화 맥락에서 학습자의 '다음 턴'에 쓸 발화 1개와 그 번역.
+
+        ★★ v165 — 두 개에서 **한 개 + 번역**으로 바꿨다.
+          대화 도중에는 읽을 시간이 짧다. 3급 학습자에게 한국어 두 문장은 부담이 컸고,
+          뜻을 모르는 문장은 소리만 따라 하게 된다. 그래서 가장 알맞은 하나를 주고,
+          그 아래에 화면 언어로 뜻을 단다(화면 언어가 한국어면 번역은 비운다).
+          번역은 같은 호출에서 함께 받는다 — 호출 수는 그대로다.
 
         v95부터 자유 대화에서도 쓴다. 두 모드의 축이 다르므로 무엇을 근거로 삼는지도 다르다.
           · 주제 대화 — 아직 못 밟은 기능 단계와 그 단계에서 연습한 표현이 축이다.
@@ -5760,7 +5924,7 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
                     for e in (st.get("expressions") or []))
                 title = st["name"]
                 fallback = [(e.get("text", "") if isinstance(e, dict) else str(e))
-                            for e in (st.get("expressions") or [])][:2]
+                            for e in (st.get("expressions") or [])][:1]
                 head = (f"한국어 학습자가 음성 상황극 중이다. 잠시 막혀서 도움을 요청했다.\n"
                         f"- 학습자 역할: {rp_plan['user_role']} / 상대(챗봇) 역할: {rp_plan['ai_role']}\n"
                         f"- 과업 목적: {rp_plan['goal_ko']} / 장소: {rp_plan['place_ko']}\n"
@@ -5811,7 +5975,7 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             _mine = ("banmal" if rp_style == "banmal" else
                      "polite" if rp_style == "polite" else _speech_of(d, p))
             speech_line = (f"[★ 화계 — 반드시 지켜라]\n"
-                           f"학습자는 {LV_KO[_mine]}. 두 제안 모두 이 화계로 쓴다.\n"
+                           f"학습자는 {LV_KO[_mine]}. 제안은 이 화계로 쓴다.\n"
                            + ("★ 합쇼체다. '-요'로 끝내지 마라. "
                               "「괜찮아요」가 아니라 「괜찮습니다」, "
                               "「누구세요?」가 아니라 「누구십니까?」다.\n"
@@ -5840,16 +6004,18 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
                 _eg = FOCUS_EG.get(_q["id"], "")
                 _egline = ("   " + _eg.replace("{n}", native or "학습자의 모국어") + "\n") if _eg else ""
                 focus_line = (
-                    "[★★★ 무엇보다 먼저 — 두 제안 모두 이것을 담아라 ★★★]\n"
+                    "[★★★ 무엇보다 먼저 — 제안에 이것을 담아라 ★★★]\n"
                     f"이번에 연습시킬 것: **{_q['desc']}**\n"
                     f"{_egline}"
-                    "→ **두 제안 모두** 그것이 실제로 실현된 발화여야 한다. "
-                    "하나만 담고 하나는 딴 말이면 안 된다.\n"
-                    "→ 다만 **서로 다른 방식으로.** 같은 말을 두 번 쓰지 마라.\n"
+                    "→ 제안은 그것이 **실제로 실현된 발화**여야 한다. 딴 말이면 안 된다.\n"
                     "→ 상대가 방금 한 말에 자연스럽게 얹어라. 다만 **연습시킬 것이 먼저다** — "
                     "한 발화로 안 되면 앞뒤에 한두 마디를 더 붙여서라도 담아라.\n"
                     "→ 지금 맥락에서 도저히 말이 안 되는 때에만 이 지시를 접어라.\n")
                 print(f"[도움말] 요소 싣기 — {_q['id']}({_q['el']}) · 페이더 {scaf_level}")
+            # ★ v165 — 제안 아래에 붙일 화면 언어 번역(화면 언어가 한국어면 비운다)
+            tr_line = (f"- tr: 그 제안의 {native} 번역. 학습자가 뜻을 알 수 있게 자연스럽게 옮겨라. "
+                       f"설명이나 괄호 주석은 붙이지 마라." if native
+                       else "- tr: 빈 문자열로 둔다.")
             prompt = f"""{focus_line}{head}
 
 {who_line}
@@ -5860,7 +6026,8 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
 [★ 상대가 방금 한 말 — 여기에 대답해야 한다]
 {last_ai or "(아직 상대가 말하지 않았다. 학습자가 먼저 말을 여는 자리다.)"}
 
-학습자가 '지금 자기 차례에' 말하면 자연스러운 한국어 발화를 정확히 2개 제안하라.
+학습자가 '지금 자기 차례에' 말하면 자연스러운 한국어 발화를 **정확히 1개** 제안하라.
+지금 이 자리에 가장 알맞은 것 하나다.
 - ★ 무엇보다 위 「상대가 방금 한 말」에 대한 대답으로 자연스러워야 한다.
   상대가 물었으면 답이 되고, 제안했으면 받거나 거절이 되어야 한다.
 
@@ -5876,40 +6043,39 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
     "음, 없어."        → "지금은 잘 모르겠어. 너는 요즘 뭐가 제일 재미있어?"
     "네."              → "네, 좋아요. 그런데 시간은 언제가 괜찮으세요?"
     "몰라요."          → "그건 잘 모르겠어요. 혹시 다시 설명해 주실 수 있어요?"
-- ★ 두 개는 **서로 다른 방식**으로 대화를 이어야 한다. 같은 말을 두 번 쓰지 마라.
-    예) 하나는 「받아서 이어 가기」, 다른 하나는 「되묻거나 새 이야기 꺼내기」.
-  둘 다 같은 방식이면 학습자는 대화를 여는 길이 하나뿐이라고 배운다.
 {extra}
 - 국제 통용 표준 교육과정 {LV_CAP} 어휘·문법, 짧은 구어체로.
-- ★★ 한 제안은 **발화 세 개를 넘기지 마라.** 한 개나 두 개면 더 좋다.
+- ★★ 제안은 **발화 세 개를 넘기지 마라.** 한 개나 두 개면 더 좋다.
   화면 칸이 좁아 길면 **말이 중간에서 잘린다.** 잘린 말은 따라 읽을 수 없다.
   ※ 위에 연습시킬 것이 있으면 **그것이 이 세 발화 안에** 들어 있어야 한다.
   나쁜 예) "오오, 그거 유명한 게임이잖아! 나중에 나도 좀 가르쳐줘! 나는 '용맹한 친구들'이라는 만화책 보는데, 진짜 재밌어! 막 어려운 상황 속에서도"
            → 발화가 넷이고 마지막이 끊겼다.
   좋은 예) "오, 그거 유명하잖아! 나도 좀 가르쳐줘."
-JSON만 출력: {{"hints":["",""]}}"""
+{tr_line}
+JSON만 출력: {{"hint":"","tr":""}}"""
             # ★ 미리 만드는 길은 아무도 기다리지 않으므로 넉넉히 준다.
             #   누르고 나서 만드는 길만 화면 폴백(13초)보다 먼저 끝나야 한다.
             data = await _gen_json(prompt, timeout_s=(22.0 if prefetch else 9.0),
                                    temperature=0.7)
-            hints = []
-            if isinstance(data, dict):
-                hints = [_hint_trim(_clean_str(h, 200)) for h in (data.get("hints") or [])
-                         if _clean_str(h, 200)][:2]
+            hint, tr = _hint_pick(data, native)
             # 지시를 어기고 대화를 닫는 말이 나오면 걸러 낸다.
             # 「아니, 없어.」 같은 것을 학습자에게 주면 막힌 사람을 더 막히게 한다.
-            hints = [h for h in hints if not _is_dead_end(h)]
-            if not hints:
-                hints = fallback   # 주제 대화는 연습 표현으로, 자유 대화는 빈 목록으로
-            items = [h for h in hints if h]
+            if hint and _is_dead_end(hint):
+                hint, tr = "", ""
+            if hint:
+                items, trs = [hint], [tr]
+            else:
+                # 주제 대화는 연습 표현으로, 자유 대화는 빈 목록으로. 연습 표현에는 번역이 없다.
+                items, trs = [h for h in fallback if h][:1], [""]
             # ★★ v123 — 만들어 두기만 하지 않고 **곧바로 밀어 보낸다.**
             #   v122는 서버에만 재워 두었다. 그래도 누르는 순간 왕복이 남았고,
             #   무엇보다 **넛지가 없는 차례**에는 아예 만들지 않아 그대로 느렸다.
             #   이제 학습자의 차례가 올 때마다 미리 만들어 보낸다.
             #   누를 때는 이미 화면이 들고 있으므로 **기다림이 0이다.**
             payload = {"type": "hint", "stage": title, "items": items,
+                       "tr": trs[:len(items)],          # ★ v165 — items 와 같은 순서의 번역
                        "qid": (_q or {}).get("id", ""), "ready": bool(prefetch)}
-            hint_cache.update(items=items, qid=payload["qid"], stage=title,
+            hint_cache.update(items=items, tr=payload["tr"], qid=payload["qid"], stage=title,
                               turn=_user_turns(), at=time.time())
             try:
                 await websocket.send_text(json.dumps(payload))
@@ -5933,12 +6099,15 @@ JSON만 출력: {{"hints":["",""]}}"""
 
     async def run_idc_profile() -> dict:
         """종료 시 1회 — 대화 전체를 〈표 42〉의 중급 평가 기준으로 재어 9요소 프로파일을 만든다.
-        등급 상(2)·중(1)·하(0), 총점은 교실 전담 요소(비언어적 행위)를 빼고 100점으로 환산."""
+        등급 상·중·하(+ 기회 없음). 총점은 교실 전담 요소(비언어적 행위)를 빼고
+        ★ v165 — 잘함 100·보통 75·연습 50 의 평균. 기회 없던 요소는 평균에서 뺀다(_idc_total)."""
         blank = {"items": [], "total": 0}
         if not convo:
             return blank
+        # ★ v165 — 학습자 말의 깨진 외국 글자는 [잘 안 들림]으로 (판정용 사본만)
         transcript = "\n".join(
-            f"{'학습자' if m['role'] == 'user' else '상대'}: {m['text'].strip()}"
+            f"학습자: {_judge_mask(m['text'].strip())}" if m['role'] == 'user'
+            else f"상대: {m['text'].strip()}"
             for m in convo[-80:] if m["text"].strip())
         rubric = "\n".join(
             f"[{e['key']}] {e['name']}\n  기준: {e['criteria']}" for e in IDC_TRAINABLE)
@@ -5948,6 +6117,7 @@ JSON만 출력: {{"hints":["",""]}}"""
 [대화 기록]
 {transcript}
 
+{JUDGE_LENIENT_NOTE}
 [평가 범주와 중급 평가 기준]
 {rubric}
 
@@ -5956,7 +6126,11 @@ JSON만 출력: {{"hints":["",""]}}"""
 - "mid"(중): 한 가지를 해냈거나, 시도했으나 불완전하다.
 - "lo"(하): 시도가 없거나 기능이 이루어지지 않았다.
 판정 원칙: 표현의 정확성이 아니라 **상호작용 기능의 수행 여부**로 재라. 문법이 틀려도 기능을 해냈으면 인정한다.
-기회 자체가 없었던 범주는 "mid"로 두고 why에 그 사실을 적어라.
+기회 자체가 없었던 범주:
+- [repair]·[strategy]는 "na"로 두어라. 말이 막히거나 모르는 말이 나온 적이 없으면 쓸 일이 없었던 것이다.
+  why에는 "이번에는 쓸 일이 없었어요"처럼 그 사실을 적어라.
+  ★ 막힌 자리나 모르는 말이 실제로 있었는데 대처하지 못했다면 "na"가 아니라 "lo"다.
+- 그 밖의 범주에는 "na"를 쓰지 마라. 드물게 기회가 없었으면 "mid"로 두고 why에 그 사실을 적어라.
 why는 학습자가 읽을 한 문장(30자 이내). 실제 발화를 근거로 칭찬하거나 다음에 해 볼 것을 말하라.
 ★ 읽는 사람은 한국어를 배우는 중급 학습자다. **다음 말은 절대 쓰지 마라** —
   화행, 레지스터, 담화, 대화이동, 기능 단계, 의사소통 전략, 명료화, 구인, 발화 순서, 연속체, 화계, 합쇼체, 해요체, 해체.
@@ -5990,7 +6164,7 @@ why는 학습자가 읽을 한 문장(30자 이내). 실제 발화를 근거로 
   ★ 발음·억양은 다루지 않는다. 글로 드러난 것만 본다.
   예) {{"me":"학교에 공부해요","fix":"학교에서 공부해요","part":"에서"}}
 
-JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
+JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
   "memory":{{"topics":[],"note":""}},
   "phrases":[{{"key":"","say":"","when":""}}],
   "recasts":[{{"me":"","fix":"","part":""}}]}}"""
@@ -6007,11 +6181,12 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
                 if not isinstance(it, dict):
                     continue
                 k = _clean_str(it.get("key"), 20)
-                g = it.get("grade") if it.get("grade") in ("hi", "mid", "lo") else None
+                # ★ v165 — na 는 단절 수정·전략에만 받는다. 다른 요소의 na 는 보통으로 읽는다.
+                g = _idc_grade_of(k, it.get("grade"))
                 if k in idc_state["counts"] and g:
                     graded[k] = {"grade": g, "why": _clean_str(it.get("why"), 60)}
         # 판정이 빠진 요소는 실시간 누적 횟수로 메운다 (LLM 실패 시에도 화면이 비지 않게)
-        items, pts = [], 0
+        items = []
         for e in IDC_ELEMENTS:
             k = e["key"]
             if e["media"] == "class":
@@ -6022,16 +6197,20 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
                 grade, why = graded[k]["grade"], graded[k]["why"]
             else:
                 n = idc_state["counts"].get(k, 0)
-                grade, why = ("hi" if n >= 3 else "mid" if n >= 1 else "lo"), ""
-            pts += {"hi": 2, "mid": 1, "lo": 0}[grade]
+                if n == 0 and k in IDC_NA_OK:
+                    # 판정을 못 받았고 한 번도 안 나왔다 — 못한 것인지 기회가 없던 것인지
+                    # 알 수 없다. 깎지 않고 '—'로 둔다.
+                    grade, why = "na", ""
+                else:
+                    grade, why = ("hi" if n >= 3 else "mid" if n >= 1 else "lo"), ""
             items.append({"key": k, "name": e["name"], "layer": e["layer"],
-                          "grade": grade, "why": why, "scored": True})
-        total = round(100 * pts / (2 * len(IDC_SCORED_KEYS))) if IDC_SCORED_KEYS else 0
+                          "grade": grade, "why": why, "scored": grade != "na"})
+        total = _idc_total(items)
         pr = {k: v for k, v in idc_state["prompted"].items() if v}
         if pr:
             print(f"[IDC] 그중 지시받고 해낸 것: {pr}")
         print(f"[IDC] 프로파일 — 총점 {total}점 / " +
-              " ".join(f"{i['key']}:{i['grade']}" for i in items if i["scored"]))
+              " ".join(f"{i['key']}:{i['grade']}" for i in items))
         # ★ v152 — 자유 대화 기억. 위 판정과 **같은 호출**에서 함께 받았다(추가 호출 0회).
         mem = {"topics": [], "note": ""}
         try:
@@ -6086,8 +6265,10 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
             return ""
         # 총평은 흐름만 보면 되므로 30턴이면 넉넉하다.
         # 입력이 길수록 첫 글자가 늦다. 학습자가 결과 화면을 넘기는 속도를 따라가야 한다.
+        # ★ v165 — 학습자 말의 깨진 외국 글자는 [잘 안 들림]으로 (판정용 사본만)
         transcript = "\n".join(
-            f"{'학습자' if m['role'] == 'user' else '상대'}: {m['text'].strip()}"
+            f"학습자: {_judge_mask(m['text'].strip())}" if m['role'] == 'user'
+            else f"상대: {m['text'].strip()}"
             for m in convo[-30:] if m["text"].strip())
         # 요소별 등급을 기다리지 않는다 — 기다리면 총평이 늦어 화면에 못 붙는다.
         # 대신 대화 중 실시간으로 쌓인 실현 횟수를 참고로 준다.
@@ -6109,12 +6290,14 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
 [대화 기록]
 {transcript}
 
+{JUDGE_LENIENT_NOTE}
 [대화 중 관찰된 요소별 실현 횟수 — 참고만 하라]
 {graded}
 
 [쓰는 법]
 - 160~240자. 줄글 두 문단. 목록·번호·표를 쓰지 마라.
 - **학습자가 실제로 한 말을 따옴표로 한두 개 인용하라.** 인용 없는 칭찬은 빈말이다.
+  ★ 인용은 {JUDGE_UNHEARD}이 없는 한국어 말에서만 골라라. 받아쓰기 오류나 발음을 탓하지 마라.
 - 순서: ① 이번 대화에서 잘한 것(구체적으로) → ② 다음에 이렇게 해 보자 한 가지
   → ③ 짧은 격려. ②는 하나만 골라라. 여러 개를 주면 아무것도 남지 않는다.
 - 틀린 문장을 고쳐 줄 때는 "○○보다 △△가 더 자연스러워요"처럼 대안을 함께 줘라.
@@ -6236,6 +6419,8 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
             "stages": payload.get("stages", []),
             "idc": idc["items"],
             "idcTotal": idc["total"],
+            # ★ v165 — 점수 방식 번호. 1 = v164 까지, 2 = 잘함100·보통75·연습50 평균(기회 없음 제외)
+            "scoreVer": IDC_SCORE_VER,
             # ★ v152 — 자유 대화에서만. 5분 넘겼을 때만 화면이 기기에 적는다.
             "memory": (idc.get("memory") or {}) if not rp_plan else {},
             # ★ v156 — 다음에 써 볼 한 마디 셋. 지난 대화를 다시 열 때 보여 준다.
@@ -6389,7 +6574,8 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo","why":""}}],
                                         and time.time() - _c["at"] < 180):
                                     await websocket.send_text(json.dumps({
                                         "type": "hint", "stage": _c["stage"],
-                                        "items": _c["items"], "qid": _c["qid"]}))
+                                        "items": _c["items"], "tr": _c.get("tr") or [],
+                                        "qid": _c["qid"]}))
                                     print(f"[도움말] 재워 둔 것 바로 보냄 — {_c['qid'] or '요소 없음'}")
                                 elif not hint_state["running"]:
                                     asyncio.create_task(send_hints())

@@ -341,6 +341,13 @@
         .msg-row.user .bubble { background: #FFFFFF; color: var(--ink); border-top-right-radius: 4px;
             border: 1.5px solid #8FB3A7; }
         .bubble.interrupted-mark { opacity: 0.6; text-decoration: line-through; }
+        /* ★ v165 — 호아랑 말풍선을 누르면 화면 언어로 바뀌고, 한 번 더 누르면 한국어로 돌아온다.
+           번역을 보는 중에는 바탕색을 바꿔 「지금 이것은 번역」임을 글자 없이 알린다. */
+        .msg-row.ai .bubble.tr-able { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+        .msg-row.ai .bubble.tr-on { background: #EAF3F1; color: #2F4F49; box-shadow: inset 0 0 0 1.5px #B9D3CC, var(--shadow-s); }
+        .msg-row.ai .bubble.tr-busy { opacity: 0.55; }
+        .msg-row.ai .bubble.tr-fail { animation: trNudge 0.3s; }
+        @keyframes trNudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
         .chat-footer { padding: 8px 14px; background: rgba(255,255,255,0.55); font-size: var(--t-ui-s); color: #6E6357; text-align: center; }
 
         /* ── 언어 선택 오버레이 ── */
@@ -1412,6 +1419,10 @@
         .scf-list { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; color: var(--muted); }
         .scf-chip { border: none; background: var(--accent-soft); color: #33475A; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
         .scf-chip:active { transform: scale(0.95); }
+        /* ★ v165 — 도움 표현은 하나. 그 아래에 화면 언어로 뜻을 단다(한국어 화면이면 없음). */
+        .scf-chip .scf-ko, .hvs-list button .scf-ko { display: block; }
+        .scf-chip .scf-tr, .hvs-list button .scf-tr { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: #5B6B66; line-height: 1.4; }
+        .scf-chip.has-tr { text-align: left; }
 
         /* ── 듀오링고식 대화 완료 화면 ── */
         .result-ham { width: 132px; margin: 0 auto 4px; display: block; animation: hamPop 0.8s cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -2779,7 +2790,7 @@
     let partialTimer = null, partialBusy = false;
 
     /* ── 지연 진단 (📶 서버왕복 · ⬆ 업로드적체 · ⏱ 응답소요) ── */
-    const APP_VERSION = "v164 (2026-10-01)"; // 버전 올릴 때 날짜도 함께 갱신
+    const APP_VERSION = "v165 (2026-12-01)"; // 버전 올릴 때 날짜도 함께 갱신
     console.log("호아랑 클라이언트 " + APP_VERSION);
     let pingTimer = null, lastRtt = null, lastTurnSec = null, userTextAt = null;
     const netStatEl = document.getElementById("netStat");
@@ -5581,6 +5592,7 @@
                 selfCheck: selfCheck || {}, selfNote: selfNote || "",
                 selfEls: (selfChkEls || []).slice(),
                 idcTotal: (rpFinal && rpFinal.idcTotal) || 0,
+                scoreVer: (rpFinal && rpFinal.scoreVer) || 0,   // ★ v165 (0 = 점수 없음)
             };
         } catch (e) {}
         /* ★★ v142 — 턴을 **따로** 쌓는다.
@@ -5602,6 +5614,7 @@
             review: (rpFinal && (rpFinal.review || "").trim()) || "",
             idc: (rpFinal && rpFinal.idc) || [],
             idcTotal: (rpFinal && rpFinal.idcTotal) || 0,
+            scoreVer: (rpFinal && rpFinal.scoreVer) || 0,   // ★ v165 (0 = 점수 없음)
             phrases: (rpFinal && rpFinal.phrases) || [],
             recasts: (rpFinal && rpFinal.recasts) || [],   // ★ v159
             prompted: LAST_PROMPTED || null,
@@ -7608,7 +7621,25 @@
     const hvScaffold = document.getElementById("hvScaffold");
     let hvScfHideTimer = null;
     let hvScfWanted = false;   // 🪜를 눌렀을 때만 true — 저절로 튀어나오지 않게
-    function hvScaffoldFill(items, stageName, loadingText) {
+    /* ★ v165 — 도움 표현 칸 하나를 만든다(채팅 패널·영상통화 카드가 같이 쓴다).
+       한국어를 위에 크게, 화면 언어 번역을 아래에 작게. 누르면 **한국어만** 들려준다. */
+    function scfPairs(items, trs) {   // 표현과 번역을 짝지은 뒤 빈 것을 거르고 하나만 남긴다
+        return (items || []).map((x, i) => ({ ko: x, tr: (trs || [])[i] || "" }))
+            .filter(o => o.ko).slice(0, 1);
+    }
+    function scfFillChip(btn, ko, tr) {
+        btn.textContent = "";
+        const k = document.createElement("span");
+        k.className = "scf-ko"; k.textContent = "💬 " + ko;
+        btn.appendChild(k);
+        if (tr) {
+            const s = document.createElement("span");
+            s.className = "scf-tr"; s.textContent = tr;
+            btn.appendChild(s);
+            btn.classList.add("has-tr");
+        }
+    }
+    function hvScaffoldFill(items, stageName, loadingText, trs) {
         if (!hvScaffold) return;
         document.getElementById("hvsTitle").textContent = t("scfTitle");   // 요소명은 붙이지 않는다
         const list = document.getElementById("hvsList");
@@ -7618,17 +7649,17 @@
             p.className = "hvs-empty"; p.textContent = loadingText;
             list.appendChild(p);
         } else {
-            const arr = (items || []).filter(Boolean);
+            const arr = scfPairs(items, trs);   // ★ v165 — 하나만, 번역과 짝지어
             if (!arr.length) {
                 const p = document.createElement("div");
                 p.className = "hvs-empty"; p.textContent = t("scfNone");
                 list.appendChild(p);
             } else {
-                arr.forEach(x => {
+                arr.forEach(o => {
                     const b = document.createElement("button");
                     b.type = "button";
-                    b.textContent = "💬 " + x;
-                    b.addEventListener("click", () => { ttsPlay(x); hvScaffoldPeek(); }); // 탭하면 들려주고 시간 연장
+                    scfFillChip(b, o.ko, o.tr);
+                    b.addEventListener("click", () => { ttsPlay(o.ko); hvScaffoldPeek(); }); // 탭하면 들려주고 시간 연장
                     list.appendChild(b);
                 });
             }
@@ -7648,33 +7679,35 @@
     function isHamViewOpen() { return document.getElementById("hamView").classList.contains("show"); }
 
     let scfLastQid = "";   // 서버가 어떤 요소를 실으려 했는지 — 빈손일 때 쓴다
-    function renderScaffoldItems(items, stageName) {
+    function renderScaffoldItems(items, stageName, trs) {
         document.getElementById("scfTitleEl").textContent = t("scfTitle"); // 요소명은 붙이지 않는다
         const list = document.getElementById("scfList");
         list.innerHTML = "";
-        let arr = (items || []).filter(Boolean);
+        /* ★ v165 — 표현은 **하나**, 그 아래에 화면 언어 번역(trs 는 items 와 같은 순서). */
+        let arr = scfPairs(items, trs);
         /* ★ v122 — 서버가 빈손일 때 「이 단계의 추천 표현이 없어요」를 띄우지 않는다.
            어떤 요소를 실으려 했는지(qid)는 함께 왔으므로, 미리 쓴 문형이라도 화계에
-           맞춰 내놓는다. 맥락에 딱 맞지는 않아도 **아무것도 없는 것보다는 낫다.** */
+           맞춰 내놓는다. 맥락에 딱 맞지는 않아도 **아무것도 없는 것보다는 낫다.**
+           (미리 쓴 문형에는 번역이 없다) */
         if (!arr.length && scfLastQid) {
             const f = questForm(scfLastQid);
-            if (f) arr = f.split(" · ").map(x => x.trim()).filter(Boolean).slice(0, 2);
+            if (f) arr = scfPairs(f.split(" · ").map(x => x.trim()), []);
         }
         if (!arr.length) {
             list.textContent = t("scfNone");
         } else {
-            arr.forEach(x => {
+            arr.forEach(o => {
                 const chip = document.createElement("button");
                 chip.type = "button";
                 chip.className = "scf-chip";
-                chip.textContent = "💬 " + x;
-                chip.addEventListener("click", () => ttsPlay(x)); // 탭하면 들려줌
+                scfFillChip(chip, o.ko, o.tr);
+                chip.addEventListener("click", () => ttsPlay(o.ko)); // 탭하면 들려줌(한국어만)
                 list.appendChild(chip);
             });
         }
         scfPanel.classList.remove("hidden");
         // 영상통화 중이면 같은 내용을 옆에서 빼꼼 보여준다
-        hvScaffoldFill(arr, stageName);
+        hvScaffoldFill(arr.map(o => o.ko), stageName, "", arr.map(o => o.tr));
         if (isHamViewOpen() && hvScfWanted) hvScaffoldPeek(arr.length ? 9000 : 4500);
     }
     function renderScaffoldStatic() { // 폴백: 현재 단계의 연습 표현 (주제 대화에만 있다)
@@ -7684,7 +7717,7 @@
         if (!rpPlan || !rpStagesState.length) { renderScaffoldItems([], ""); return; }
         const idx = Math.max(0, currentStageIdx());
         const st = rpPlan.stages[idx];
-        renderScaffoldItems((st.expressions || []).map(exprText).filter(Boolean).slice(0, 2),
+        renderScaffoldItems((st.expressions || []).map(exprText).filter(Boolean).slice(0, 1),
             (idx + 1) + ". " + st.name);
     }
     let scfReady = null;   // 서버가 미리 보내 준 것 — 누르면 기다림 없이 편다
@@ -7694,7 +7727,7 @@
             clearTimeout(scfTimer);
             scfNudge(false);
             scfLastQid = scfReady.qid || "";
-            renderScaffoldItems(scfReady.items, scfReady.stage);
+            renderScaffoldItems(scfReady.items, scfReady.stage, scfReady.tr);
             return;
         }
         return requestScaffoldSlow();
@@ -11376,15 +11409,15 @@
                    표현이 그제야 뜨면 아무 뜻이 없다.
                    미리 온 것은 들고만 있다가, 누르는 순간 **기다림 없이** 편다. */
                 if (msg.ready) {
-                    scfReady = { items: msg.items || [], stage: msg.stage || "", qid: scfLastQid };
+                    scfReady = { items: msg.items || [], tr: msg.tr || [], stage: msg.stage || "", qid: scfLastQid };
                     if (!scfPanel.classList.contains("hidden")) {   // 펴 둔 채였으면 바로 갈아 끼운다
                         clearTimeout(scfTimer);
-                        renderScaffoldItems(scfReady.items, scfReady.stage);
+                        renderScaffoldItems(scfReady.items, scfReady.stage, scfReady.tr);
                     }
                 } else {
                     scfNudge(false);          // 눌러서 받은 것 — 단추는 가라앉는다
                     clearTimeout(scfTimer);
-                    if (!scfPanel.classList.contains("hidden")) renderScaffoldItems(msg.items || [], msg.stage || "");
+                    if (!scfPanel.classList.contains("hidden")) renderScaffoldItems(msg.items || [], msg.stage || "", msg.tr || []);
                 }
             } else if (msg.type === "intervene") {
                 /* 교육적 개입 — 호아랑이 잠깐 극 밖으로 나와 '지금이 그 자리'라고 알린다.
@@ -11412,6 +11445,7 @@
                 // 종료 버튼에 대한 서버의 최종 분석 결과 — 퍼센트를 점수로 치환
                 rpFinal = { percent: msg.percent || 0, score: msg.score || 0, stages: msg.stages || rpStagesState,
                             idc: msg.idc || [], idcTotal: msg.idcTotal || 0,
+                            scoreVer: msg.scoreVer || 1,  // ★ v165 — 점수 방식(1 = v164까지, 2 = 잘함100·보통75·연습50)
                             memory: msg.memory || null,   // ★ v152 — 자유 대화 기억
                             phrases: msg.phrases || [],   // ★ v156 — 다음에 써 볼 한 마디
                             recasts: msg.recasts || [],   // ★ v159 — 되말해 준 자리
@@ -11704,6 +11738,13 @@
         if (rpFinal && (rpFinal.idcTotal || 0) > 0) {
             lines.push(" 점수(상호작용 대화 능력): " + rpFinal.idcTotal + "점 / 100점");
         }
+        /* ★ v165 — 요소별 판정. 연구 자료이므로 요소 이름은 논문 용어(acad)로 적는다
+           (아래 「스스로 점검」 줄과 같은 이름). 화면 언어와 상관없이 한국어다. */
+        if (rpFinal && (rpFinal.idc || []).length) {
+            lines.push(" 요소별 판정: " + rpFinal.idc.filter(it => it && it.key)
+                .map(it => ((IDC_LES.find(x => x.key === it.key) || {}).acad || koIdc(it.key))
+                           + " " + (IDC_GRADE_KO[it.grade] || "—")).join(", "));
+        }
         /* ★ v159 — 호아랑이 되말해 준 자리. 글에는 색을 못 쓰니 대괄호로 짚는다.
            ★ 점수 자료가 아니다 — 「이 학습자에게 무엇이 되말해졌나」를 남기는 것이다. */
         if (rpFinal && (rpFinal.recasts || []).length) {
@@ -11842,6 +11883,57 @@
         setTimeout(() => el.remove(), 1500);
     }
 
+    /* ══════ ★ v165 — 호아랑 말풍선 번역 ══════
+       호아랑의 말풍선을 누르면 학습자가 고른 화면 언어로 바뀌고, 한 번 더 누르면 한국어로 돌아온다.
+         「안녕」 → (누름) → 「Hi」 → (누름) → 「안녕」
+       · 화면 언어가 한국어면 아무 일도 일어나지 않는다(번역할 것이 없다).
+       · 같은 문장은 한 번만 서버에 묻고 재워 둔다 — 여러 번 눌러도 호출은 한 번이다.
+       · 번역을 못 받으면 말풍선을 살짝 흔들고 한국어를 그대로 둔다.
+       · 듣기 연습을 해치지 않게 **기본은 한국어**이고, 학습자가 눌러야만 바뀐다. */
+    const bubbleTrCache = new Map();          // "언어\u0001문장" → 번역
+    function bubbleTrOn() { return !!uiLang && uiLang !== "ko"; }
+    function wireBubbleTr(cur) {
+        if (!cur || !cur.el) return;
+        if (bubbleTrOn()) cur.el.classList.add("tr-able");
+        cur.el.addEventListener("click", () => toggleBubbleTr(cur));
+    }
+    async function toggleBubbleTr(cur) {
+        const el = cur.el;
+        if (!bubbleTrOn() || el.classList.contains("tr-busy")) return;
+        if (el.classList.contains("tr-on")) {             // 번역 → 한국어
+            el.classList.remove("tr-on");
+            el.textContent = cur.text;
+            return;
+        }
+        const ko = (cur.text || "").trim();
+        if (!ko) return;
+        const lang = uiLang;
+        const key = lang + "\u0001" + ko;
+        let tr = bubbleTrCache.get(key) || "";
+        if (!tr) {
+            el.classList.add("tr-busy");
+            try {
+                const r = await fetch("/translate", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: ko, lang: lang }),
+                });
+                const j = r.ok ? await r.json() : null;
+                tr = (j && j.ok && j.tr) || "";
+            } catch (e) { tr = ""; }
+            el.classList.remove("tr-busy");
+            if (!tr) {
+                el.classList.remove("tr-fail"); void el.offsetWidth; el.classList.add("tr-fail");
+                setTimeout(() => el.classList.remove("tr-fail"), 400);
+                return;
+            }
+            bubbleTrCache.set(key, tr);
+        }
+        // 기다리는 사이 호아랑의 말이 더 이어졌거나 화면 언어가 바뀌었으면 옛 번역을 씌우지 않는다
+        if ((cur.text || "").trim() !== ko || uiLang !== lang) return;
+        el.classList.add("tr-on");
+        el.textContent = tr;
+    }
+
     function appendTranscript(role, text) {
         if (emptyState) { emptyState.remove(); emptyState = null; }
         let current = role === "user" ? currentUserBubble : currentAiBubble;
@@ -11870,9 +11962,11 @@
             chatLog.appendChild(row);
             current = { el: bubble, text: text };
             if (role === "user") currentUserBubble = current;
-            else currentAiBubble = current;
+            else { currentAiBubble = current; wireBubbleTr(current); }   // ★ v165 — 눌러서 번역
         } else {
             current.text += text;
+            // ★ v165 — 번역을 보던 중에 호아랑의 말이 이어지면 한국어로 되돌린다(번역은 옛 문장 것이다).
+            current.el.classList.remove("tr-on");
             current.el.textContent = current.text;
         }
         chatLog.scrollTop = chatLog.scrollHeight;
@@ -12170,6 +12264,19 @@
         }
     }
 
+    /* ★ v165 — 요소별 판정 꺼내기 (자료 파일 json·대화기록 txt 가 같이 쓴다) */
+    const IDC_GRADE_KO = { hi: "잘함", mid: "보통", lo: "연습", na: "—" };
+    function idcGradesOf(fin) {
+        const o = {};
+        try { ((fin && fin.idc) || []).forEach(it => { if (it && it.key) o[it.key] = it.grade || "na"; }); } catch (e) {}
+        return o;
+    }
+    function idcWhyOf(fin) {
+        const o = {};
+        try { ((fin && fin.idc) || []).forEach(it => { if (it && it.key && it.why) o[it.key] = String(it.why).slice(0, 80); }); } catch (e) {}
+        return o;
+    }
+
     /* ── 세션 메타데이터(대화 정보): 대화문과 함께 서버에 저장됨 ── */
     function buildSessionMeta() {
         const ended = new Date();
@@ -12186,6 +12293,14 @@
             scaf: scafSlider ? +scafSlider.value : 2,
             interventions: LAST_INTV,
             idcPrompted: LAST_PROMPTED || {},
+            // ★ v165 — 점수 방식. 1 = v164까지(잘함2·보통1·연습0, 기회 없음=보통),
+            //   2 = 잘함100·보통75·연습50 평균(단절 수정·전략은 기회 없으면 제외). 연구 때 두 자료를 가른다.
+            scoreVer: (rpFinal && rpFinal.scoreVer) || 0,   // 0 = 이번 판은 점수를 못 받음
+            /* ★ v165 — 요소별 판정과 그 근거를 남긴다.
+               지금까지는 총점만 남아서 「어느 요소가 잘 작동했나」를 자료로 볼 수 없었다.
+               hi = 잘함 · mid = 보통 · lo = 연습 · na = 기회 없음(—). 요소 이름 열쇠는 서버와 같다. */
+            idcGrades: idcGradesOf(rpFinal),
+            idcWhy: idcWhyOf(rpFinal),
             startedAt: sessionStartedAt ? sessionStartedAt.toISOString() : null,
             endedAt: ended.toISOString(),
             durationSec: sessionStartedAt ? Math.round((ended - sessionStartedAt) / 1000) : 0,

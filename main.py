@@ -125,7 +125,16 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 if not os.environ.get("GEMINI_API_KEY"):
     raise ValueError("GEMINI_API_KEY 환경변수가 설정되지 않았습니다. .env 파일 또는 호스팅 환경변수를 확인하세요.")
 
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+# ★ v165 — 접속 판(api_version)을 v1beta 로 못 박는다.
+#   google-genai 3.x 는 기본이 v1 인데, 음성 대화(Live API)와 JSON 모드는 v1 에 없다.
+#   2026-12-01 다시 올릴 때 3.6.1 이 깔려 연결이 끊겼다(requirements.txt 에서 2.31.0 으로도 고정했다).
+#   2.x 에서는 원래 기본이 v1beta 이므로 이 줄은 아무것도 바꾸지 않는다 — 다음 사고를 막는 울타리다.
+try:
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+                          http_options=types.HttpOptions(api_version="v1beta"))
+except Exception as _e:
+    print(f"[시작] api_version 지정 실패 — 기본값으로 연결: {_e}")
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
 # ============================================================
 # 공개 배포 시 비용 남용 방지 장치

@@ -26,7 +26,7 @@ load_dotenv()
 
 # 배포 확인용 버전 — 화면 좌측 상태줄과 서버 로그에 표시됨 (버전 올릴 때 날짜도 갱신!)
 # ※ 변경 이력은 개발일지_CHANGELOG.md에 버전·날짜별로 기록할 것 (박사 논문 개발 기록용)
-APP_VERSION = "v165"
+APP_VERSION = "v166"
 APP_DATE = "2026-08-17"
 
 app = FastAPI()
@@ -3591,8 +3591,13 @@ _TR_CACHE: dict = {}
 _TR_CACHE_MAX = 600
 
 
-def _tr_prompt(text: str, native: str) -> str:
-    return f"""아래는 한국어 학습자와 대화하는 챗봇 「호아랑」이 한 말이다.
+def _tr_prompt(text: str, native: str, who: str = "ai") -> str:
+    # ★ v166 — 도움말(학습자가 할 말)도 이 길로 번역한다. 누구의 말인지가 바뀌면
+    #   「호아랑은 오늘 뭐 해?」의 방향이 뒤집힌다(그쪽은 상대에게 묻는 말이다).
+    head = ("아래는 한국어 학습자가 챗봇 「호아랑」에게 할 말이다. 「호아랑」은 말을 듣는 상대다."
+            if who == "learner" else
+            "아래는 한국어 학습자와 대화하는 챗봇 「호아랑」이 한 말이다.")
+    return f"""{head}
 학습자가 뜻을 알 수 있게 {native}로 번역하라.
 - 뜻을 그대로 자연스럽게 옮겨라. 설명·주석·괄호 풀이를 붙이지 마라.
 - 「호아랑」 같은 이름은 소리 나는 대로 옮겨라.
@@ -3614,12 +3619,14 @@ async def translate_line(request: Request):
     text = _clean_str(body.get("text"), 600)
     lang = _clean_str(body.get("lang"), 5).lower()
     native = LANG_NAMES.get(lang, "")
+    # ★ v166 — who: "ai"(호아랑 말풍선, 기본) · "learner"(도움말 — 학습자가 할 말)
+    who = "learner" if _clean_str(body.get("who"), 10).lower() == "learner" else "ai"
     if not text or not native:
         return {"ok": False, "tr": ""}
-    key = (lang, text)
+    key = (lang, text) if who == "ai" else (lang, text, who)
     if key in _TR_CACHE:
         return {"ok": True, "tr": _TR_CACHE[key], "cached": True}
-    data = await _gen_json(_tr_prompt(text, native), timeout_s=10.0, temperature=0.2)
+    data = await _gen_json(_tr_prompt(text, native, who), timeout_s=10.0, temperature=0.2)
     tr = _clean_str(data.get("tr"), 1200) if isinstance(data, dict) else ""
     if not tr or tr == text:
         return {"ok": False, "tr": ""}
@@ -5094,6 +5101,10 @@ async def _handle_session(websocket: WebSocket):
     #   NameError 가 났고, send_hints 의 except 가 그것을 조용히 삼켰다.
     #   화면에는 「이 단계의 추천 표현이 없어요」와 미리 쓴 문형만 남았다.
     native = LANG_NAMES.get(ui_lang, "")
+    # ★ v166 — 도움말 번역에 쓸 화면 언어. 대화 도중 🌐로 바꾸면 화면이 알려 준다(ui_lang·hint_request).
+    #   v165는 접속할 때의 언어만 썼다. 한국어 화면으로 시작해 영어로 바꾸면
+    #   말풍선 번역은 되는데 도움말 번역은 끝까지 비어 있었다.
+    hint_lang = {"code": ui_lang if ui_lang in LANG_NAMES else ""}
     # 이름은 시스템 프롬프트에 들어가므로 공백 정리 + 길이 제한 (프롬프트 주입 방지)
     user_name = re.sub(r"\s+", " ", websocket.query_params.get("name", "")).strip()[:20]
     # 학습자가 홈에서 고른 목소리 (빈 값·auto면 배역에 맞춰 자동 선택)
@@ -5892,9 +5903,11 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
     #     ㄴ) 9초 안에 못 만들면 「추천 표현이 없어요」가 떴으며,
     #     ㄷ) 넛지가 알린 것과 도움말이 따로 놀 때가 있었다.
     #   이제 넛지를 띄우면서 곧바로 만들어 여기에 재워 둔다. 누르면 **곧바로** 나온다.
-    hint_cache = {"items": [], "tr": [], "qid": "", "stage": "", "turn": -9, "at": 0.0}
+    hint_cache = {"items": [], "tr": [], "tr_lang": "", "qid": "", "stage": "", "turn": -9, "at": 0.0}
+    # ★ v166 — 이 차례에 이미 보여 준 제안. 도움 단추를 다시 누르면 이것과 다른 말을 낸다.
+    hint_seen = {"turn": -9, "items": []}
 
-    async def send_hints(prefetch: bool = False):
+    async def send_hints(prefetch: bool = False, again: bool = False):
         """🪜 도움말: 지금 대화 맥락에서 학습자의 '다음 턴'에 쓸 발화 1개와 그 번역.
 
         ★★ v165 — 두 개에서 **한 개 + 번역**으로 바꿨다.
@@ -5907,11 +5920,20 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
           · 주제 대화 — 아직 못 밟은 기능 단계와 그 단계에서 연습한 표현이 축이다.
           · 자유 대화 — 과업이 없으므로 최근 흐름과 '지금 학습자에게 필요한 요소'가 축이다.
         교육적 개입이 기능만 알리는 데 반해, 이것은 형식을 준다. 다만 학습자가 눌러야 나온다.
+
+        ★ v166 — again=True 는 학습자가 펴 둔 도움말을 **다시 누른** 것이다.
+          재워 둔 것을 돌려주지 않고, 이 차례에 이미 보여 준 것과 다른 제안을 새로 만든다.
         """
         if hint_state["running"]:
             return
         hint_state["running"] = True
         try:
+            # ★ v166 — 번역 언어는 접속할 때가 아니라 **지금** 화면 언어다(대화 도중 바뀔 수 있다).
+            #   바깥의 native 를 이 함수 안에서만 가린다. FOCUS_EG 의 {n} 도 같은 언어로 채운다.
+            native = LANG_NAMES.get(hint_lang["code"], "")
+            _turn_now = _user_turns()
+            if hint_seen["turn"] != _turn_now:          # 새 차례 — 지난 차례의 제안은 잊는다
+                hint_seen.update(turn=_turn_now, items=[])
             # ★ v146 — 이름표에 누구인지를 함께 적는다.
             #   그냥 「학습자:」·「상대:」로만 적었더니, 대화록 안에 나오는 학습자 이름을
             #   모델이 제3의 인물로 읽고 추천 발화의 방향을 뒤집었다.
@@ -6025,6 +6047,14 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             tr_line = (f"- tr: 그 제안의 {native} 번역. 학습자가 뜻을 알 수 있게 자연스럽게 옮겨라. "
                        f"설명이나 괄호 주석은 붙이지 마라." if native
                        else "- tr: 빈 문자열로 둔다.")
+            # ★ v166 — 다시 눌렀으면 이미 보여 준 것을 피한다(낱말 몇 개만 바꾼 것도 안 된다).
+            avoid_line = ""
+            if again and hint_seen["items"]:
+                avoid_line = ("\n[★★ 학습자가 「다른 표현」을 달라고 도움 단추를 다시 눌렀다]\n"
+                              "이미 보여 준 제안:\n"
+                              + "\n".join(f"- {h}" for h in hint_seen["items"][-4:])
+                              + "\n→ 이것과 **다른** 제안을 하나 내라. 뜻이나 말을 이어 가는 방식이 달라야 한다. "
+                                "낱말 몇 개만 바꾼 것은 안 된다.\n")
             prompt = f"""{focus_line}{head}
 
 {who_line}
@@ -6034,7 +6064,7 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
 
 [★ 상대가 방금 한 말 — 여기에 대답해야 한다]
 {last_ai or "(아직 상대가 말하지 않았다. 학습자가 먼저 말을 여는 자리다.)"}
-
+{avoid_line}
 학습자가 '지금 자기 차례에' 말하면 자연스러운 한국어 발화를 **정확히 1개** 제안하라.
 지금 이 자리에 가장 알맞은 것 하나다.
 - ★ 무엇보다 위 「상대가 방금 한 말」에 대한 대답으로 자연스러워야 한다.
@@ -6065,7 +6095,7 @@ JSON만 출력: {{"hint":"","tr":""}}"""
             # ★ 미리 만드는 길은 아무도 기다리지 않으므로 넉넉히 준다.
             #   누르고 나서 만드는 길만 화면 폴백(13초)보다 먼저 끝나야 한다.
             data = await _gen_json(prompt, timeout_s=(22.0 if prefetch else 9.0),
-                                   temperature=0.7)
+                                   temperature=(0.95 if again else 0.7))   # 다시 누르면 조금 더 다르게
             hint, tr = _hint_pick(data, native)
             # 지시를 어기고 대화를 닫는 말이 나오면 걸러 낸다.
             # 「아니, 없어.」 같은 것을 학습자에게 주면 막힌 사람을 더 막히게 한다.
@@ -6083,9 +6113,16 @@ JSON만 출력: {{"hint":"","tr":""}}"""
             #   누를 때는 이미 화면이 들고 있으므로 **기다림이 0이다.**
             payload = {"type": "hint", "stage": title, "items": items,
                        "tr": trs[:len(items)],          # ★ v165 — items 와 같은 순서의 번역
-                       "qid": (_q or {}).get("id", ""), "ready": bool(prefetch)}
-            hint_cache.update(items=items, tr=payload["tr"], qid=payload["qid"], stage=title,
+                       # ★ v166 — 어느 언어로 옮겼는지. 화면 언어와 다르면 화면이 따로 번역해 채운다.
+                       "trLang": hint_lang["code"] if any(trs) else "",
+                       "qid": (_q or {}).get("id", ""), "ready": bool(prefetch),
+                       "again": bool(again)}
+            hint_cache.update(items=items, tr=payload["tr"], tr_lang=payload["trLang"],
+                              qid=payload["qid"], stage=title,
                               turn=_user_turns(), at=time.time())
+            for _h in items:                             # ★ v166 — 다시 누르면 피할 것
+                if _h and _h not in hint_seen["items"]:
+                    hint_seen["items"].append(_h)
             try:
                 await websocket.send_text(json.dumps(payload))
             except Exception:
@@ -6105,6 +6142,10 @@ JSON만 출력: {{"hint":"","tr":""}}"""
             print(f"[도움말] 생성 실패 — {_hint_dx['last']}")
         finally:
             hint_state["running"] = False
+            # ★ v166 — 만드는 중에 「다시」가 눌렸으면 끝나자마자 새것을 하나 더 만든다.
+            #   (그냥 버리면 학습자는 13초를 기다린 뒤 옛 제안을 그대로 본다)
+            if hint_state.pop("queued", False):
+                asyncio.create_task(send_hints(again=True))
 
     async def run_idc_profile() -> dict:
         """종료 시 1회 — 대화 전체를 〈표 42〉의 중급 평가 기준으로 재어 9요소 프로파일을 만든다.
@@ -6575,19 +6616,41 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                                 _n = idc_state.get("self_check") or {}
                                 print(f"[자기점검] {sum(1 for x in _n.values() if x)}/{len(_n)}"
                                       f" · 후기 {len(idc_state.get('self_note') or '')}자")
+                            elif event.get("type") == "ui_lang":
+                                # ★ v166 — 대화 도중 🌐로 화면 언어를 바꿨다. 다음 도움말부터 그 언어로 옮긴다.
+                                _lg = _clean_str(event.get("lang"), 5).lower()
+                                if _lg == "ko" or _lg in LANG_NAMES:
+                                    hint_lang["code"] = "" if _lg == "ko" else _lg
                             elif event.get("type") == "hint_request":
                                 # 🪜 비계 요청 — 백그라운드 생성 (오디오 릴레이를 막지 않음)
+                                # ★ v166 — 지금 화면 언어를 함께 받는다(대화 도중 바뀌었을 수 있다)
+                                _lg = _clean_str(event.get("lang"), 5).lower()
+                                if _lg == "ko" or _lg in LANG_NAMES:
+                                    hint_lang["code"] = "" if _lg == "ko" else _lg
+                                # ★ v166 — again: 펴 둔 도움말을 다시 눌렀다 → 재워 둔 것 말고 새것.
+                                #   화면에 떠 있던 것(shown)도 「이미 보여 준 것」에 넣어 피하게 한다.
+                                _again = bool(event.get("again"))
+                                _shown = _clean_str(event.get("shown"), 200)
+                                if _again and _shown:
+                                    if hint_seen["turn"] != _user_turns():
+                                        hint_seen.update(turn=_user_turns(), items=[])
+                                    if _shown not in hint_seen["items"]:
+                                        hint_seen["items"].append(_shown)
                                 # 재워 둔 것이 아직 이 자리의 것이면 곧바로 보낸다
                                 _c = hint_cache
-                                if (_c["items"] and _user_turns() - _c["turn"] <= 1
+                                if (not _again and _c["items"] and _user_turns() - _c["turn"] <= 1
                                         and time.time() - _c["at"] < 180):
                                     await websocket.send_text(json.dumps({
                                         "type": "hint", "stage": _c["stage"],
                                         "items": _c["items"], "tr": _c.get("tr") or [],
+                                        "trLang": _c.get("tr_lang", ""),
                                         "qid": _c["qid"]}))
                                     print(f"[도움말] 재워 둔 것 바로 보냄 — {_c['qid'] or '요소 없음'}")
                                 elif not hint_state["running"]:
-                                    asyncio.create_task(send_hints())
+                                    asyncio.create_task(send_hints(again=_again))
+                                elif _again:
+                                    hint_state["queued"] = True   # 지금 것이 끝나면 곧바로 새것
+                                    print("[도움말] 만드는 중에 다시 눌림 — 끝나면 새것을 만든다")
                             elif event.get("type") == "text" and event.get("text"):
                                 # 빠른 요청 버튼 등 텍스트 턴 주입 (대화 맥락 유지)
                                 user_spoke["flag"] = True

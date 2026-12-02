@@ -477,8 +477,8 @@ ok("넛지", "「지금이에요.」가 18개 언어에 다 있다",
 ok("넛지", "「도와줘」 단추가 같이 움직인다", "scfNudge(true)" in HT and "nudge-live" in HT)
 ok("넛지", "도움말이 오면 가라앉는다", "scfNudge(false)" in HT)
 ok("넛지", "서버가 방금 알린 것을 기억한다", 'idc_state["hint_focus"] = {"qid": qid' in PY)
-ok("넛지", "도움말 **두 제안 모두** 그것을 이어받는다",
-   "두 제안 모두 이것을 담아라" in PY and "focus_line" in PY)
+ok("넛지", "도움말 제안이 그것을 이어받는다 (v165 — 제안은 하나)",
+   "제안에 이것을 담아라" in PY and "focus_line" in PY)
 ok("넛지", "세 차례가 지나면 흘려보낸다", '_user_turns() - _fc.get("turn", 0) <= 3' in PY)
 ok("넛지", "한 번 쓰면 비운다", 'idc_state["hint_focus"] = None' in PY)
 ok("넛지", "맥락에서 안 되면 지시를 접으라고 못 박는다", "이 지시를 접어라" in PY)

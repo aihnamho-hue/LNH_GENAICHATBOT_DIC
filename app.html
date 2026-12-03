@@ -988,7 +988,19 @@
         .consent-box p.consent-text { font-size: 13px; color: var(--ink); line-height: 1.75; text-align: left; margin: 0 0 18px; white-space: pre-line; }
         .consent-actions { display: flex; flex-direction: column; gap: 8px; }
 
-        /* ── 카카오톡 인앱 브라우저 안내 배너 ── */
+        /* ── ★ v167 — 호아랑 안내창 (브라우저 기본 알림창 대신) ──
+           기본 알림창(alert·confirm)은 머리에 「korean-dic.onrender.com 내용:」이 붙고
+           (브라우저가 정해서 못 바꾼다) 글꼴·색이 앱과 따로 놀아, 학습자가 낯선 경고로 읽었다. */
+        .hoa-nf { z-index: 3600; }   /* 문 연출(950)·인앱 안내(3000) 위, 시작 화면(5000) 아래 */
+        .hoa-nf .hoa-nf-box { max-width: 360px; padding: 22px 20px 18px; }
+        .hoa-nf-ham { display: block; width: 76px; height: 76px; object-fit: contain; margin: 0 auto 6px; }
+        .hoa-nf .hoa-nf-box h2 { font-size: 16px; line-height: 1.45; margin: 0 0 8px; }
+        .hoa-nf .hoa-nf-box h2:empty { display: none; }
+        .hoa-nf .hoa-nf-box p.hoa-nf-msg { text-align: center; margin: 0 0 16px; font-size: 13.5px; }
+        .hoa-nf .hoa-nf-box p.hoa-nf-detail { font-size: 11px; color: var(--muted); margin: -8px 0 14px; word-break: break-all; }
+        .hoa-nf-copy { width: 100%; box-sizing: border-box; padding: 9px 11px; margin: -4px 0 14px; border-radius: 10px;
+            border: 1.5px solid var(--accent-soft); background: #F7F4EC; color: var(--ink); font-size: 12px; text-align: center; }
+        .hoa-nf .consent-actions .action-btn { padding: 12px 16px; font-size: 14px; }
         .kakao-banner { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 200; background: #3D2C26; color: #fff; font-size: 12px; line-height: 1.5; padding: 10px 14px; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; text-align: center; }
         .kakao-banner.show { display: flex; }
         .kakao-banner button { border: none; border-radius: 8px; background: var(--kakao-yellow); color: #1A1A1A; font-weight: 800; font-size: 12px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
@@ -2009,6 +2021,17 @@
         </div>
     </div>
 </div>
+<!-- ★ v167 — 호아랑 안내창: 브라우저 기본 알림창(alert·confirm·prompt) 대신 -->
+<div class="lang-overlay hidden hoa-nf" id="hoaNotice" role="alertdialog" aria-modal="true" aria-labelledby="hoaNfTitle" aria-describedby="hoaNfMsg">
+    <div class="lang-box consent-box hoa-nf-box">
+        <img class="hoa-nf-ham" id="hoaNfHam" src="/static/ham_trouble.png?v=145" alt="">
+        <h2 id="hoaNfTitle"></h2>
+        <p class="consent-text hoa-nf-msg" id="hoaNfMsg"></p>
+        <input class="hoa-nf-copy" id="hoaNfCopy" type="text" readonly hidden>
+        <p class="hoa-nf-detail" id="hoaNfDetail" hidden></p>
+        <div class="consent-actions" id="hoaNfActions"></div>
+    </div>
+</div>
 <!-- 사용자 이름 입력 (이어폰 안내 다음 — 매 실행 표시) -->
 <div class="lang-overlay hidden" id="nameOverlay">
     <div class="lang-box consent-box">
@@ -2803,7 +2826,7 @@
     let partialTimer = null, partialBusy = false;
 
     /* ── 지연 진단 (📶 서버왕복 · ⬆ 업로드적체 · ⏱ 응답소요) ── */
-    const APP_VERSION = "v166 (2026-12-02)"; // 버전 올릴 때 날짜도 함께 갱신
+    const APP_VERSION = "v167 (2026-12-03)"; // 버전 올릴 때 날짜도 함께 갱신
     console.log("호아랑 클라이언트 " + APP_VERSION);
     let pingTimer = null, lastRtt = null, lastTurnSec = null, userTextAt = null;
     const netStatEl = document.getElementById("netStat");
@@ -4103,6 +4126,123 @@
     };
     for (const _l in I18N_PLACE) { if (I18N[_l]) Object.assign(I18N[_l], I18N_PLACE[_l]); }
 
+    /* ══ ★ v167 — 호아랑 안내창 문구 ══
+       예전에는 무엇이 막혀도 「연결에 실패했어요.」 한 줄이었다(브라우저 알림창 머리에는
+       「korean-dic.onrender.com 내용:」까지 붙었다). 실제로는 마이크가 막혔거나 다른 앱이
+       마이크를 쓰고 있던 때가 많았다 — 학습자는 무엇을 고쳐야 할지 알 수 없었다.
+       까닭을 나누고, 할 일을 한 줄로 알린다. T = 제목, B = 할 일. */
+    const I18N_NOTICE = {
+        ko: { nfConnT:"호아랑과 연결하지 못했어요", nfConnB:"인터넷 연결을 확인하고, 잠시 뒤에 다시 시작해 주세요.",
+              nfOffT:"인터넷이 끊겨 있어요", nfOffB:"와이파이나 모바일 데이터를 켠 뒤 다시 시작해 주세요.",
+              nfMicDenyT:"마이크를 쓸 수 없어요", nfMicDenyB:"휴대폰 설정이나 브라우저의 사이트 설정에서 이 앱의 마이크를 ‘허용’으로 바꾼 뒤 다시 시작해 주세요.",
+              nfMicBusyT:"다른 앱이 마이크를 쓰고 있어요", nfMicBusyB:"통화나 녹음 앱을 끈 뒤 다시 시작해 주세요.",
+              nfMicOtherT:"마이크를 켜지 못했어요", nfMicOtherB:"이어폰이나 마이크 연결을 확인하고, 앱을 다시 연 뒤 시작해 주세요.",
+              nfRetry:"다시 시도", nfOk:"확인", nfClose:"닫기", nfCancel:"취소" },
+        en: { nfConnT:"Couldn't connect to Hoarang", nfConnB:"Check your internet connection and try again in a moment.",
+              nfOffT:"You're offline", nfOffB:"Turn on Wi-Fi or mobile data, then start again.",
+              nfMicDenyT:"The microphone is blocked", nfMicDenyB:"Allow this app to use the microphone in your phone settings or the browser's site settings, then start again.",
+              nfMicBusyT:"Another app is using the microphone", nfMicBusyB:"Close any call or recording app, then start again.",
+              nfMicOtherT:"Couldn't turn on the microphone", nfMicOtherB:"Check your earphones or microphone, reopen the app, and start again.",
+              nfRetry:"Try again", nfOk:"OK", nfClose:"Close", nfCancel:"Cancel" },
+        zh: { nfConnT:"无法连接到Hoarang", nfConnB:"请检查网络连接，稍后再试。",
+              nfOffT:"网络已断开", nfOffB:"请打开Wi-Fi或移动数据后重新开始。",
+              nfMicDenyT:"无法使用麦克风", nfMicDenyB:"请在手机设置或浏览器的网站设置中允许本应用使用麦克风，然后重新开始。",
+              nfMicBusyT:"其他应用正在使用麦克风", nfMicBusyB:"请关闭通话或录音应用后重新开始。",
+              nfMicOtherT:"无法打开麦克风", nfMicOtherB:"请检查耳机或麦克风，重新打开应用后再开始。",
+              nfRetry:"重试", nfOk:"确定", nfClose:"关闭", nfCancel:"取消" },
+        ja: { nfConnT:"ホアランに接続できませんでした", nfConnB:"インターネット接続を確認して、少ししてからもう一度始めてください。",
+              nfOffT:"インターネットにつながっていません", nfOffB:"Wi-Fiかモバイルデータをオンにしてから、もう一度始めてください。",
+              nfMicDenyT:"マイクが使えません", nfMicDenyB:"スマホの設定かブラウザのサイト設定で、このアプリのマイクを「許可」にしてから、もう一度始めてください。",
+              nfMicBusyT:"ほかのアプリがマイクを使っています", nfMicBusyB:"通話や録音のアプリを閉じてから、もう一度始めてください。",
+              nfMicOtherT:"マイクをオンにできませんでした", nfMicOtherB:"イヤホンやマイクの接続を確認し、アプリを開き直してから始めてください。",
+              nfRetry:"もう一度", nfOk:"OK", nfClose:"閉じる", nfCancel:"キャンセル" },
+        vi: { nfConnT:"Không kết nối được với Hoarang", nfConnB:"Hãy kiểm tra kết nối Internet rồi thử lại sau giây lát.",
+              nfOffT:"Bạn đang mất kết nối mạng", nfOffB:"Hãy bật Wi-Fi hoặc dữ liệu di động rồi bắt đầu lại.",
+              nfMicDenyT:"Không dùng được micro", nfMicDenyB:"Hãy cho phép ứng dụng này dùng micro trong cài đặt điện thoại hoặc cài đặt trang web của trình duyệt, rồi bắt đầu lại.",
+              nfMicBusyT:"Ứng dụng khác đang dùng micro", nfMicBusyB:"Hãy tắt ứng dụng gọi điện hoặc ghi âm rồi bắt đầu lại.",
+              nfMicOtherT:"Không bật được micro", nfMicOtherB:"Hãy kiểm tra tai nghe hoặc micro, mở lại ứng dụng rồi bắt đầu.",
+              nfRetry:"Thử lại", nfOk:"OK", nfClose:"Đóng", nfCancel:"Hủy" },
+        th: { nfConnT:"เชื่อมต่อกับ Hoarang ไม่ได้", nfConnB:"โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองใหม่อีกครั้งในอีกสักครู่",
+              nfOffT:"ไม่มีการเชื่อมต่ออินเทอร์เน็ต", nfOffB:"โปรดเปิด Wi-Fi หรืออินเทอร์เน็ตมือถือ แล้วเริ่มใหม่อีกครั้ง",
+              nfMicDenyT:"ใช้ไมโครโฟนไม่ได้", nfMicDenyB:"โปรดอนุญาตให้แอปนี้ใช้ไมโครโฟนในการตั้งค่าโทรศัพท์หรือการตั้งค่าเว็บไซต์ของเบราว์เซอร์ แล้วเริ่มใหม่อีกครั้ง",
+              nfMicBusyT:"มีแอปอื่นกำลังใช้ไมโครโฟนอยู่", nfMicBusyB:"โปรดปิดแอปโทรศัพท์หรือแอปอัดเสียง แล้วเริ่มใหม่อีกครั้ง",
+              nfMicOtherT:"เปิดไมโครโฟนไม่ได้", nfMicOtherB:"โปรดตรวจสอบหูฟังหรือไมโครโฟน เปิดแอปใหม่ แล้วเริ่มอีกครั้ง",
+              nfRetry:"ลองอีกครั้ง", nfOk:"ตกลง", nfClose:"ปิด", nfCancel:"ยกเลิก" },
+        id: { nfConnT:"Tidak bisa terhubung ke Hoarang", nfConnB:"Periksa koneksi internet, lalu coba lagi sebentar lagi.",
+              nfOffT:"Kamu sedang offline", nfOffB:"Nyalakan Wi-Fi atau data seluler, lalu mulai lagi.",
+              nfMicDenyT:"Mikrofon tidak bisa dipakai", nfMicDenyB:"Izinkan aplikasi ini memakai mikrofon di pengaturan ponsel atau pengaturan situs di browser, lalu mulai lagi.",
+              nfMicBusyT:"Aplikasi lain sedang memakai mikrofon", nfMicBusyB:"Tutup aplikasi telepon atau perekam suara, lalu mulai lagi.",
+              nfMicOtherT:"Mikrofon tidak bisa dinyalakan", nfMicOtherB:"Periksa earphone atau mikrofon, buka ulang aplikasi, lalu mulai lagi.",
+              nfRetry:"Coba lagi", nfOk:"OK", nfClose:"Tutup", nfCancel:"Batal" },
+        mn: { nfConnT:"Hoarang-тай холбогдож чадсангүй", nfConnB:"Интернэт холболтоо шалгаад, хэсэг хүлээгээд дахин оролдоно уу.",
+              nfOffT:"Интернэт тасарсан байна", nfOffB:"Wi-Fi эсвэл мобайл дата асаагаад дахин эхлүүлнэ үү.",
+              nfMicDenyT:"Микрофон ашиглах боломжгүй", nfMicDenyB:"Утасны тохиргоо эсвэл хөтчийн сайтын тохиргооноос энэ аппад микрофон ашиглахыг зөвшөөрөөд дахин эхлүүлнэ үү.",
+              nfMicBusyT:"Өөр апп микрофон ашиглаж байна", nfMicBusyB:"Дуудлага эсвэл дуу бичлэгийн аппыг хаагаад дахин эхлүүлнэ үү.",
+              nfMicOtherT:"Микрофоныг асааж чадсангүй", nfMicOtherB:"Чихэвч эсвэл микрофоноо шалгаад, аппыг дахин нээж эхлүүлнэ үү.",
+              nfRetry:"Дахин оролдох", nfOk:"За", nfClose:"Хаах", nfCancel:"Болих" },
+        uz: { nfConnT:"Hoarang bilan ulanib boʻlmadi", nfConnB:"Internet aloqasini tekshirib, birozdan keyin qayta urinib koʻring.",
+              nfOffT:"Internet uzilgan", nfOffB:"Wi-Fi yoki mobil internetni yoqib, qaytadan boshlang.",
+              nfMicDenyT:"Mikrofondan foydalanib boʻlmayapti", nfMicDenyB:"Telefon sozlamalarida yoki brauzerning sayt sozlamalarida bu ilovaga mikrofonga ruxsat bering, soʻng qaytadan boshlang.",
+              nfMicBusyT:"Mikrofonni boshqa ilova ishlatyapti", nfMicBusyB:"Qoʻngʻiroq yoki ovoz yozish ilovasini yopib, qaytadan boshlang.",
+              nfMicOtherT:"Mikrofonni yoqib boʻlmadi", nfMicOtherB:"Quloqchin yoki mikrofonni tekshirib, ilovani qayta oching va boshlang.",
+              nfRetry:"Qayta urinish", nfOk:"OK", nfClose:"Yopish", nfCancel:"Bekor qilish" },
+        ru: { nfConnT:"Не удалось подключиться к Hoarang", nfConnB:"Проверьте подключение к интернету и попробуйте ещё раз чуть позже.",
+              nfOffT:"Нет подключения к интернету", nfOffB:"Включите Wi-Fi или мобильный интернет и начните снова.",
+              nfMicDenyT:"Микрофон недоступен", nfMicDenyB:"Разрешите этому приложению доступ к микрофону в настройках телефона или в настройках сайта в браузере и начните снова.",
+              nfMicBusyT:"Микрофон занят другим приложением", nfMicBusyB:"Закройте приложение для звонков или записи и начните снова.",
+              nfMicOtherT:"Не удалось включить микрофон", nfMicOtherB:"Проверьте наушники или микрофон, перезапустите приложение и начните снова.",
+              nfRetry:"Повторить", nfOk:"ОК", nfClose:"Закрыть", nfCancel:"Отмена" },
+        es: { nfConnT:"No se pudo conectar con Hoarang", nfConnB:"Revisa tu conexión a internet y vuelve a intentarlo en un momento.",
+              nfOffT:"Estás sin conexión", nfOffB:"Activa el wifi o los datos móviles y vuelve a empezar.",
+              nfMicDenyT:"No se puede usar el micrófono", nfMicDenyB:"Permite que esta app use el micrófono en los ajustes del teléfono o en la configuración del sitio del navegador, y vuelve a empezar.",
+              nfMicBusyT:"Otra app está usando el micrófono", nfMicBusyB:"Cierra la app de llamadas o de grabación y vuelve a empezar.",
+              nfMicOtherT:"No se pudo activar el micrófono", nfMicOtherB:"Revisa los auriculares o el micrófono, vuelve a abrir la app y empieza de nuevo.",
+              nfRetry:"Reintentar", nfOk:"Aceptar", nfClose:"Cerrar", nfCancel:"Cancelar" },
+        fr: { nfConnT:"Impossible de se connecter à Hoarang", nfConnB:"Vérifiez votre connexion Internet, puis réessayez dans un instant.",
+              nfOffT:"Vous êtes hors ligne", nfOffB:"Activez le Wi-Fi ou les données mobiles, puis recommencez.",
+              nfMicDenyT:"Le micro est bloqué", nfMicDenyB:"Autorisez cette appli à utiliser le micro dans les réglages du téléphone ou les paramètres du site du navigateur, puis recommencez.",
+              nfMicBusyT:"Une autre appli utilise le micro", nfMicBusyB:"Fermez l'appli d'appel ou d'enregistrement, puis recommencez.",
+              nfMicOtherT:"Impossible d'activer le micro", nfMicOtherB:"Vérifiez vos écouteurs ou votre micro, rouvrez l'appli, puis recommencez.",
+              nfRetry:"Réessayer", nfOk:"OK", nfClose:"Fermer", nfCancel:"Annuler" },
+        ne: { nfConnT:"होआराङसँग जोडिन सकिएन", nfConnB:"इन्टरनेट जडान जाँच गर्नुहोस् र केही बेरपछि फेरि प्रयास गर्नुहोस्।",
+              nfOffT:"इन्टरनेट जडान छैन", nfOffB:"वाइफाइ वा मोबाइल डाटा खोलेर फेरि सुरु गर्नुहोस्।",
+              nfMicDenyT:"माइक्रोफोन प्रयोग गर्न सकिँदैन", nfMicDenyB:"फोनको सेटिङ वा ब्राउजरको साइट सेटिङमा यो एपलाई माइक्रोफोन प्रयोग गर्ने अनुमति दिनुहोस्, अनि फेरि सुरु गर्नुहोस्।",
+              nfMicBusyT:"अर्को एपले माइक्रोफोन प्रयोग गरिरहेको छ", nfMicBusyB:"कल वा रेकर्डिङ एप बन्द गरेर फेरि सुरु गर्नुहोस्।",
+              nfMicOtherT:"माइक्रोफोन खोल्न सकिएन", nfMicOtherB:"इयरफोन वा माइक्रोफोन जाँच गर्नुहोस्, एप फेरि खोलेर सुरु गर्नुहोस्।",
+              nfRetry:"फेरि प्रयास गर्नुहोस्", nfOk:"ठीक छ", nfClose:"बन्द गर्नुहोस्", nfCancel:"रद्द गर्नुहोस्" },
+        lo: { nfConnT:"ເຊື່ອມຕໍ່ກັບ ໂຮອາລາງ ບໍ່ໄດ້", nfConnB:"ກະລຸນາກວດເບິ່ງການເຊື່ອມຕໍ່ອິນເຕີເນັດ ແລ້ວລອງໃໝ່ອີກຄັ້ງໃນອີກບໍ່ດົນ.",
+              nfOffT:"ບໍ່ມີການເຊື່ອມຕໍ່ອິນເຕີເນັດ", nfOffB:"ກະລຸນາເປີດ Wi-Fi ຫຼື ອິນເຕີເນັດມືຖື ແລ້ວເລີ່ມໃໝ່.",
+              nfMicDenyT:"ໃຊ້ໄມໂຄຣໂຟນບໍ່ໄດ້", nfMicDenyB:"ກະລຸນາອະນຸຍາດໃຫ້ແອັບນີ້ໃຊ້ໄມໂຄຣໂຟນ ໃນການຕັ້ງຄ່າໂທລະສັບ ຫຼື ການຕັ້ງຄ່າເວັບໄຊຂອງບຣາວເຊີ ແລ້ວເລີ່ມໃໝ່.",
+              nfMicBusyT:"ມີແອັບອື່ນກຳລັງໃຊ້ໄມໂຄຣໂຟນ", nfMicBusyB:"ກະລຸນາປິດແອັບໂທ ຫຼື ແອັບບັນທຶກສຽງ ແລ້ວເລີ່ມໃໝ່.",
+              nfMicOtherT:"ເປີດໄມໂຄຣໂຟນບໍ່ໄດ້", nfMicOtherB:"ກະລຸນາກວດເບິ່ງຫູຟັງ ຫຼື ໄມໂຄຣໂຟນ, ເປີດແອັບຄືນໃໝ່ ແລ້ວເລີ່ມ.",
+              nfRetry:"ລອງໃໝ່", nfOk:"ຕົກລົງ", nfClose:"ປິດ", nfCancel:"ຍົກເລີກ" },
+        my: { nfConnT:"ဟိုအာရန်နှင့် ချိတ်ဆက်၍ မရပါ", nfConnB:"အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ခဏနေမှ ပြန်စမ်းကြည့်ပါ။",
+              nfOffT:"အင်တာနက် မရှိပါ", nfOffB:"Wi-Fi သို့မဟုတ် မိုဘိုင်းဒေတာကို ဖွင့်ပြီး ပြန်စတင်ပါ။",
+              nfMicDenyT:"မိုက်ခရိုဖုန်း သုံး၍ မရပါ", nfMicDenyB:"ဖုန်းဆက်တင် သို့မဟုတ် ဘရောက်ဇာ၏ ဆိုက်ဆက်တင်တွင် ဤအက်ပ်ကို မိုက်ခရိုဖုန်းသုံးခွင့် ပေးပြီး ပြန်စတင်ပါ။",
+              nfMicBusyT:"အခြားအက်ပ်က မိုက်ခရိုဖုန်းကို သုံးနေပါသည်", nfMicBusyB:"ဖုန်းခေါ်ဆိုသည့်အက်ပ် သို့မဟုတ် အသံဖမ်းအက်ပ်ကို ပိတ်ပြီး ပြန်စတင်ပါ။",
+              nfMicOtherT:"မိုက်ခရိုဖုန်းကို ဖွင့်၍ မရပါ", nfMicOtherB:"နားကြပ် သို့မဟုတ် မိုက်ခရိုဖုန်းကို စစ်ဆေးပြီး အက်ပ်ကို ပြန်ဖွင့်ကာ စတင်ပါ။",
+              nfRetry:"ထပ်ကြိုးစားရန်", nfOk:"အိုကေ", nfClose:"ပိတ်ရန်", nfCancel:"ပယ်ဖျက်ရန်" },
+        km: { nfConnT:"មិនអាចភ្ជាប់ជាមួយ ហូអារ៉ាង បានទេ", nfConnB:"សូមពិនិត្យការភ្ជាប់អ៊ីនធឺណិត ហើយសាកល្បងម្តងទៀតបន្តិចក្រោយ។",
+              nfOffT:"គ្មានការភ្ជាប់អ៊ីនធឺណិត", nfOffB:"សូមបើក Wi-Fi ឬទិន្នន័យទូរសព្ទ ហើយចាប់ផ្តើមម្តងទៀត។",
+              nfMicDenyT:"មិនអាចប្រើមីក្រូហ្វូនបានទេ", nfMicDenyB:"សូមអនុញ្ញាតឱ្យកម្មវិធីនេះប្រើមីក្រូហ្វូន នៅក្នុងការកំណត់ទូរសព្ទ ឬការកំណត់គេហទំព័ររបស់កម្មវិធីរុករក ហើយចាប់ផ្តើមម្តងទៀត។",
+              nfMicBusyT:"កម្មវិធីផ្សេងកំពុងប្រើមីក្រូហ្វូន", nfMicBusyB:"សូមបិទកម្មវិធីហៅទូរសព្ទ ឬកម្មវិធីថតសំឡេង ហើយចាប់ផ្តើមម្តងទៀត។",
+              nfMicOtherT:"មិនអាចបើកមីក្រូហ្វូនបានទេ", nfMicOtherB:"សូមពិនិត្យកាស ឬមីក្រូហ្វូន បើកកម្មវិធីឡើងវិញ ហើយចាប់ផ្តើម។",
+              nfRetry:"សាកម្តងទៀត", nfOk:"យល់ព្រម", nfClose:"បិទ", nfCancel:"បោះបង់" },
+        uk: { nfConnT:"Не вдалося з'єднатися з Хоаран", nfConnB:"Перевірте підключення до інтернету й спробуйте ще раз трохи згодом.",
+              nfOffT:"Немає підключення до інтернету", nfOffB:"Увімкніть Wi-Fi або мобільний інтернет і почніть знову.",
+              nfMicDenyT:"Мікрофон недоступний", nfMicDenyB:"Дозвольте цьому застосунку доступ до мікрофона в налаштуваннях телефона або в налаштуваннях сайту в браузері й почніть знову.",
+              nfMicBusyT:"Мікрофон використовує інший застосунок", nfMicBusyB:"Закрийте застосунок для дзвінків або запису й почніть знову.",
+              nfMicOtherT:"Не вдалося увімкнути мікрофон", nfMicOtherB:"Перевірте навушники або мікрофон, перезапустіть застосунок і почніть знову.",
+              nfRetry:"Спробувати ще", nfOk:"Гаразд", nfClose:"Закрити", nfCancel:"Скасувати" },
+        ky: { nfConnT:"Хоаранг менен туташуу болбоду", nfConnB:"Интернет байланышын текшерип, бир аздан кийин кайра аракет кылыңыз.",
+              nfOffT:"Интернет байланышы жок", nfOffB:"Wi-Fi же мобилдик интернетти күйгүзүп, кайра баштаңыз.",
+              nfMicDenyT:"Микрофонду колдонууга болбойт", nfMicDenyB:"Телефондун же браузердин сайт жөндөөлөрүнөн бул колдонмого микрофонду колдонууга уруксат берип, кайра баштаңыз.",
+              nfMicBusyT:"Микрофонду башка колдонмо колдонуп жатат", nfMicBusyB:"Чалуу же үн жаздыруу колдонмосун жаап, кайра баштаңыз.",
+              nfMicOtherT:"Микрофонду күйгүзө алган жокпуз", nfMicOtherB:"Кулакчынды же микрофонду текшерип, колдонмону кайра ачып, баштаңыз.",
+              nfRetry:"Кайра аракет кылуу", nfOk:"Макул", nfClose:"Жабуу", nfCancel:"Жокко чыгаруу" },
+    };
+    for (const _l in I18N_NOTICE) { if (I18N[_l]) Object.assign(I18N[_l], I18N_NOTICE[_l]); }
+
 
     /* ══════════ 기기 언어를 먼저 본다 (v108) ══════════
        예전에는 저장된 것만 보고, 없으면 무조건 학습자가 직접 고르게 했다.
@@ -4130,6 +4270,89 @@
     function t(key) {
         const dict = I18N[uiLang] || I18N.ko;
         return (key in dict) ? dict[key] : I18N.ko[key];
+    }
+
+    /* ══════ ★ v167 — 호아랑 안내창 ══════
+       브라우저 기본 알림창(alert·confirm·prompt)을 모두 이것으로 바꾼다.
+         · 기본 알림창은 머리에 「korean-dic.onrender.com 내용:」이 붙는다 — 브라우저가 정해 못 바꾼다.
+         · 앱과 글꼴·색이 따로 놀아 학습자가 사기·바이러스 경고로 오해하기 쉽다.
+       hoaNotice(opts) → Promise<"ok"|"retry"|"cancel">
+         opts = { title, msg, detail, face("trouble"|"greet"|"fluster"), retry(true면 「다시 시도」),
+                  cancel(문구, 주면 둘째 단추), okText, copyText(수동 복사용 칸) }
+       ★ 기본 알림창과 달리 기다려 주지 않는다(비동기). 뒤에 이어질 일은 .then 에서 한다.
+       ★ 둘이 겹치면 줄을 세워 하나씩 띄운다. */
+    const _nfQueue = [];
+    let _nfOpen = false;
+    function hoaNotice(opts) {
+        if (typeof opts === "string") opts = { msg: opts };
+        return new Promise(res => { _nfQueue.push({ opts: opts || {}, res }); _nfNext(); });
+    }
+    function hoaConfirm(msg, opts) {
+        return hoaNotice(Object.assign({ msg, face: "fluster", cancel: t("nfCancel") }, opts || {}))
+            .then(r => r === "ok");
+    }
+    function _nfNext() {
+        if (_nfOpen || !_nfQueue.length) return;
+        const ov = document.getElementById("hoaNotice");
+        const { opts, res } = _nfQueue.shift();
+        if (!ov) { res("ok"); return; }   // 화면이 아직 없으면 조용히 넘긴다
+        _nfOpen = true;
+        const FACE = { trouble: "/static/ham_trouble.png?v=145", greet: "/static/ham_greet.png?v=145",
+                       fluster: "/static/ham_fluster.png?v=145" };
+        document.getElementById("hoaNfHam").src = FACE[opts.face] || FACE.trouble;
+        document.getElementById("hoaNfTitle").textContent = opts.title || "";
+        document.getElementById("hoaNfMsg").textContent = opts.msg || "";
+        const det = document.getElementById("hoaNfDetail");
+        det.textContent = opts.detail ? "(" + String(opts.detail).replace(/^\(|\)$/g, "") + ")" : "";
+        det.hidden = !opts.detail;
+        const cp = document.getElementById("hoaNfCopy");
+        cp.value = opts.copyText || "";
+        cp.hidden = !opts.copyText;
+        const acts = document.getElementById("hoaNfActions");
+        acts.innerHTML = "";
+        const done = (v) => {
+            ov.classList.add("hidden");
+            document.removeEventListener("keydown", onKey, true);
+            _nfOpen = false;
+            res(v);
+            setTimeout(_nfNext, 60);
+        };
+        const mk = (label, v, ghost) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "action-btn" + (ghost ? " ghost" : "");
+            b.textContent = label;
+            b.dataset.nf = v;
+            b.addEventListener("click", () => done(v));
+            acts.appendChild(b);
+            return b;
+        };
+        let first;
+        if (opts.retry) {
+            first = mk(opts.retryText || t("nfRetry"), "retry");
+            mk(opts.okText || t("nfClose"), "ok", true);
+        } else {
+            first = mk(opts.okText || t("nfOk"), "ok");
+            if (opts.cancel) mk(opts.cancel, "cancel", true);
+        }
+        const onKey = (e) => {
+            if (e.key === "Escape") { e.preventDefault(); done(opts.cancel ? "cancel" : "ok"); }
+        };
+        document.addEventListener("keydown", onKey, true);
+        ov.classList.remove("hidden");
+        try { (opts.copyText ? cp : first).focus(); if (opts.copyText) cp.select(); } catch (e) {}
+    }
+    /* 마이크를 못 켠 까닭을 나눈다 — getUserMedia 가 던지는 이름(DOMException.name)으로 */
+    function micFailInfo(e) {
+        const n = (e && e.name) || "";
+        if (/NotAllowed|Permission|Security/i.test(n)) return { title: t("nfMicDenyT"), msg: t("nfMicDenyB") };
+        if (/NotReadable|TrackStart|Abort/i.test(n))   return { title: t("nfMicBusyT"), msg: t("nfMicBusyB") };
+        return { title: t("nfMicOtherT"), msg: t("nfMicOtherB") };
+    }
+    /* 서버와 못 붙은 까닭 — 기기가 아예 오프라인인지부터 본다 */
+    function connFailInfo() {
+        if (navigator.onLine === false) return { title: t("nfOffT"), msg: t("nfOffB") };
+        return { title: t("nfConnT"), msg: t("nfConnB") };
     }
     /* ★ v154 — 화면 언어와 상관없이 **늘 한국어**로 부르는 이름.
        대화록(.txt)은 학습자에게 보이는 화면이 아니라 연구 자료다.
@@ -4935,7 +5158,7 @@
     // 앱 다운로드/설치 안내창 열기 — 네이티브 설치가 가능하면 '지금 설치' 버튼도 표시
     function openAppDownload() {
         const ov = document.getElementById("appDlOverlay");
-        if (!ov) { alert(t("appInstallHint")); return; }
+        if (!ov) { hoaNotice({ msg: t("appInstallHint"), face: "greet" }); return; }
         document.getElementById("appDlTitleEl").textContent = t("appDlTitle");
         document.getElementById("appDlBodyEl").textContent = t("appDlBody");
         const installBtn = document.getElementById("appDlInstallBtn");
@@ -5830,7 +6053,7 @@
     }
     histExportBtn.addEventListener("click", () => {
         if (!histCurrent) return;
-        if (isKakao) { alert(t("kakaoExportMsg")); return; }
+        if (isKakao) { hoaNotice({ msg: t("kakaoExportMsg"), face: "greet" }); return; }
         const blob = new Blob(["﻿" + histCurrent.text], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -5913,9 +6136,11 @@
         if (!b) return;
         b.addEventListener("click", () => {
             if (!isConnected) { closeHamView(); return; }
-            if (!confirm(t("backConfirm"))) return;
-            closeHamView();                       // 영상통화를 먼저 닫고
-            if (rpSessionActive) endRoleplaySession(); else endFreeSession();
+            hoaConfirm(t("backConfirm")).then(ok => {   // ★ v167 — 기본 확인창 대신
+                if (!ok || !isConnected) return;
+                closeHamView();                       // 영상통화를 먼저 닫고
+                if (rpSessionActive) endRoleplaySession(); else endFreeSession();
+            });
         });
     })();
 
@@ -5946,21 +6171,25 @@
             if (!hasUnfinished()) return;                    // 홈에서는 그대로 둔다
             try { history.pushState({ hoa: 1 }, ""); } catch (e) {}   // 자리를 도로 채워 둔다
             if (isConnected) {                               // 대화 중 — 끝낼지 묻는다
-                if (!confirm(t("backConfirm"))) return;
-                if (rpSessionActive) endRoleplaySession(); else endFreeSession();
+                hoaConfirm(t("backConfirm")).then(ok => {    // ★ v167 — 기본 확인창 대신
+                    if (!ok || !isConnected) return;
+                    if (rpSessionActive) endRoleplaySession(); else endFreeSession();
+                });
                 return;
             }
             // 결과·총평을 보는 중 — 나가면 못 본다
-            if (confirm(t("quitConfirm"))) goHome();
+            hoaConfirm(t("quitConfirm")).then(ok => { if (ok) goHome(); });
         });
     })();
 
     /* ── 좌상단 홈 버튼: 대화 중이면 종료 확인 후, 아니면 바로 홈 ── */
     document.getElementById("backBtn").addEventListener("click", () => {
         if (isConnected) {
-            if (!confirm(t("backConfirm"))) return;
-            if (rpSessionActive) endRoleplaySession();   // → 결과(피드백) 화면
-            else endFreeSession();                       // → 자유대화 피드백 화면
+            hoaConfirm(t("backConfirm")).then(ok => {    // ★ v167 — 기본 확인창 대신
+                if (!ok || !isConnected) return;
+                if (rpSessionActive) endRoleplaySession();   // → 결과(피드백) 화면
+                else endFreeSession();                       // → 자유대화 피드백 화면
+            });
         } else {
             goHome();
         }
@@ -6275,7 +6504,7 @@
         // 빈칸은 화면에 '예)'로 보여준 추천값을 그대로 사용 — 보이는 것과 실제가 일치
         const goal = rpGoalInput.value.trim() || (sgData ? sgData.goals[sgGoalIdx] : "");
         const place = rpPlaceInput.value.trim() || (sgData ? sgData.place : "");
-        if (!goal && !place) { alert(t("rpNeedTopic")); return; }
+        if (!goal && !place) { hoaNotice({ msg: t("rpNeedTopic"), face: "greet" }); return; }
         const btn = document.getElementById("rpMakeBtn");
         btn.disabled = true;
         btn.textContent = t("rpMaking");
@@ -6308,7 +6537,7 @@
             showScript();   // ① 모델 대화문을 먼저 듣고 → ② 대화 단계로
         } catch (e) {
             console.warn("계획 생성 실패:", e);
-            alert(t("rpPlanFail") + "\n\n(" + (e && e.message ? e.message : e) + ")");
+            hoaNotice({ msg: t("rpPlanFail"), detail: (e && e.message ? e.message : String(e)) });
         } finally {
             mkProgStop();
             btn.disabled = false;
@@ -6659,7 +6888,7 @@
     });
     rpGoalDice.addEventListener("click", () => {
         if (sgLoading) return;
-        if (!rpPlaceInput.value.trim() && !rpGoalInput.value.trim()) { alert(t("rpNeedTopic")); return; }
+        if (!rpPlaceInput.value.trim() && !rpGoalInput.value.trim()) { hoaNotice({ msg: t("rpNeedTopic"), face: "greet" }); return; }
         if (sgData && sgInputsKey() === sgLastKey) {
             sgGoalIdx += 1;
             if (sgGoalIdx >= sgData.goals.length) sgFetch();   // 한 바퀴 돌면 전체 새 추천
@@ -10314,7 +10543,7 @@
         const url = location.href;
         try {
             await navigator.clipboard.writeText(url);
-            alert(t("inCopied")); return;
+            hoaNotice({ msg: t("inCopied"), face: "greet" }); return;
         } catch (e) {}
         try {                                   // 구형 브라우저 대비
             const ta = document.createElement("textarea");
@@ -10322,9 +10551,9 @@
             document.body.appendChild(ta); ta.select();
             const ok = document.execCommand("copy");
             ta.remove();
-            if (ok) { alert(t("inCopied")); return; }
+            if (ok) { hoaNotice({ msg: t("inCopied"), face: "greet" }); return; }
         } catch (e) {}
-        prompt(t("inCopyManual"), url);
+        hoaNotice({ msg: t("inCopyManual"), copyText: url, face: "greet" });   // ★ v167 — 손으로 복사할 칸
     }
     (function bindInAppGate() {
         const gate = document.getElementById("inappGate");
@@ -11379,7 +11608,9 @@
             if (scafSlider) scafSlider.disabled = false;
             goHome();
             const why = lastCloseInfo ? "\n\n(" + lastCloseInfo + ")" : "";
-            if (confirm(t("errWake") + why)) { wakeServer(true).then(() => startSession()); }
+            /* ★ v167 — 기본 확인창 대신 안내창. 「다시 시도」를 누르면 예전처럼 깨우고 다시 붙는다. */
+            hoaNotice(Object.assign(connFailInfo(), { retry: true, detail: lastCloseInfo }))
+                .then(r => { if (r === "retry") wakeServer(true).then(() => startSession()); });
         }, CONNECT_TIMEOUT_MS);
         ws.onopen = async () => {
           try {
@@ -11446,8 +11677,10 @@
             } catch (e) {
                 // 마이크 권한 거부 등 — 세션을 정리하고 알림
                 console.warn("오디오 초기화 실패:", e);
-                alert(t("errGeneric"));
+                /* ★ v167 — 예전엔 마이크가 막혀도 「연결에 실패했어요」였다(연결은 멀쩡했다).
+                   까닭(허용 안 함·다른 앱이 사용 중·그 밖)을 나눠 할 일을 알린다. */
                 stopSession();
+                hoaNotice(Object.assign(micFailInfo(e), { detail: (e && e.name) || "" }));
             }
           } catch (e) {
             // 화면을 꾸미다 실패해도 '연결 중'에 굳지 않게 — 정리하고 알린다
@@ -11455,7 +11688,7 @@
             lastCloseInfo = "onopen: " + (e && e.message ? e.message : e);
             try { stopSession(); } catch (_) {}
             setStatus("idle", "stClosed");
-            alert(t("errGeneric") + "\n\n(" + lastCloseInfo + ")");
+            hoaNotice(Object.assign(connFailInfo(), { detail: lastCloseInfo }));
           }
         };
         ws.onmessage = (event) => {
@@ -11651,9 +11884,9 @@
                 // 사전에 err_<code> 키가 있으면 그것을 쓰고, 없으면 서버 문구를 그대로 보여 준다.
                 const dict = I18N[uiLang] || I18N.ko;
                 const errKey = "err_" + (msg.code || "");
-                if (msg.code === "server_full") alert(t("errFull"));
-                else if (msg.code && (errKey in dict || errKey in I18N.ko)) alert(t(errKey));
-                else alert(msg.message || t("errGeneric"));
+                if (msg.code === "server_full") hoaNotice({ msg: t("errFull") });
+                else if (msg.code && (errKey in dict || errKey in I18N.ko)) hoaNotice({ msg: t(errKey) });
+                else hoaNotice({ msg: msg.message || t("errGeneric") });
             }
         };
         // 한 번도 못 붙고 끊긴 경우 = 연결 실패. 빈 대화 화면에 남겨 두지 않고 홈으로 되돌린다.
@@ -11670,7 +11903,7 @@
             distSlider.disabled = false;
             powerSlider.disabled = false;
             goHome();
-            alert(t("errGeneric") + (lastCloseInfo ? "\n\n(" + lastCloseInfo + ")" : ""));
+            hoaNotice(Object.assign(connFailInfo(), { detail: lastCloseInfo }));
             return true;
         };
         ws.onclose = (ev) => {
@@ -11905,7 +12138,7 @@
         const text = buildTranscriptText();
         if (!text) return;
         // 카카오톡 인앱 브라우저(WebView)는 Blob 다운로드를 차단/무시함 — 코드 버그 아님
-        if (isKakao) { alert(t("kakaoExportMsg")); return; }
+        if (isKakao) { hoaNotice({ msg: t("kakaoExportMsg"), face: "greet" }); return; }
         const blob = new Blob(["﻿" + text], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");

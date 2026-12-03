@@ -174,7 +174,8 @@ ok("만드는 중이면 깃발을 세운다(버리지 않는다)", 'elif _again:
 ok("화면에 떠 있던 것도 「이미 보여 준 것」에 넣는다", 'hint_seen["items"].append(_shown)' in h)
 ok("재워 둔 것을 보낼 때도 번역 언어를 싣는다", '"trLang": _c.get("tr_lang", "")' in h)
 ok("접속할 때의 화면 언어로 시작한다", 'hint_lang = {"code": ui_lang if ui_lang in LANG_NAMES else ""}' in SRC)
-ok("서버 버전 v166", re.search(r'^APP_VERSION = "v166"$', SRC, re.M) is not None)
+_m = re.search(r'^APP_VERSION = "v(\d+)"$', SRC, re.M)
+ok("서버 버전 v166 이상", bool(_m) and int(_m.group(1)) >= 166)
 
 # ════════════════════════════════════════════════════════════
 print("\n── ④ /translate — 학습자가 할 말(who=learner)")

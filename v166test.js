@@ -204,8 +204,10 @@ setTimeout(async () => {
   ok("다시 눌러 받은 것이 빈손이면 있던 것을 지우지 않는다", /if \(msg\.again && !\(msg\.items \|\| \[\]\)\.length\) scfUnbusy\(\);/.test(html));
   ok("13초 안에 못 받으면 있던 것을 되살린다", /scfTimer = setTimeout\(scfUnbusy, 13000\);/.test(html));
   ok("서버 번역은 지금 화면 언어일 때만 쓴다", /scfPairs\(items, \(trLang && trLang === uiLang\) \? trs : \[\]\)/.test(html));
-  ok("화면 버전 v166", /const APP_VERSION = "v166 \(2026-12-02\)"/.test(html));
-  ok("캐시 이름 hoarang-v166", /const CACHE_NAME = 'hoarang-v166';/.test(fs.readFileSync("static/sw.js", "utf8")));
+  // 판 번호는 v166 이상이면 된다(뒤 판에서도 이 검사가 그대로 돌게)
+  const verOf = (s, re) => { const m = s.match(re); return m ? +m[1] : 0; };
+  ok("화면 버전 v166 이상", verOf(html, /const APP_VERSION = "v(\d+) \(/) >= 166);
+  ok("캐시 이름 hoarang-v166 이상", verOf(fs.readFileSync("static/sw.js", "utf8"), /const CACHE_NAME = 'hoarang-v(\d+)';/) >= 166);
 
   console.log("\n" + (bad ? "💥 " + bad + "건 실패" : "✅ 모두 통과"));
   process.exit(bad ? 1 : 0);

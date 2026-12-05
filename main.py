@@ -26,7 +26,7 @@ load_dotenv()
 
 # 배포 확인용 버전 — 화면 좌측 상태줄과 서버 로그에 표시됨 (버전 올릴 때 날짜도 갱신!)
 # ※ 변경 이력은 개발일지_CHANGELOG.md에 버전·날짜별로 기록할 것 (박사 논문 개발 기록용)
-APP_VERSION = "v167"
+APP_VERSION = "v169"
 APP_DATE = "2026-08-17"
 
 app = FastAPI()
@@ -3591,48 +3591,131 @@ _TR_CACHE: dict = {}
 _TR_CACHE_MAX = 600
 
 
-def _tr_prompt(text: str, native: str, who: str = "ai") -> str:
+def _tr_head(who: str) -> str:
     # ★ v166 — 도움말(학습자가 할 말)도 이 길로 번역한다. 누구의 말인지가 바뀌면
     #   「호아랑은 오늘 뭐 해?」의 방향이 뒤집힌다(그쪽은 상대에게 묻는 말이다).
-    head = ("아래는 한국어 학습자가 챗봇 「호아랑」에게 할 말이다. 「호아랑」은 말을 듣는 상대다."
-            if who == "learner" else
-            "아래는 한국어 학습자와 대화하는 챗봇 「호아랑」이 한 말이다.")
-    return f"""{head}
+    # ★ v168 — 결과 화면의 총평·판정 근거(feedback)도 이 길로 옮긴다.
+    if who == "learner":
+        return "아래는 한국어 학습자가 챗봇 「호아랑」에게 할 말이다. 「호아랑」은 말을 듣는 상대다."
+    if who == "feedback":
+        return ("아래는 한국어 선생님이 대화 연습을 마친 학습자에게 써 준 피드백(총평이나 판정 근거)이다.\n"
+                "학습자에게 직접 말하는 다정한 말투를 살려라.")
+    return "아래는 한국어 학습자와 대화하는 챗봇 「호아랑」이 한 말이다."
+
+
+# ★ v168 — 피드백 속 따옴표 안의 한국어는 학습자가 실제로 한 말이거나 연습할 표현이다.
+#   그것까지 옮기면 학습자는 정작 한국어 꼴을 못 본다. 따옴표 안은 한국어 그대로 둔다.
+_TR_QUOTE_RULE = ("- ★ 따옴표(“ ” ‘ ’ \" ' 「 」 『 』) 안의 한국어는 번역하지 말고 한국어 그대로 둬라.\n"
+                  "  학습자가 실제로 한 말이거나 연습할 한국어 표현이다.\n")
+
+
+def _tr_prompt(text: str, native: str, who: str = "ai") -> str:
+    return f"""{_tr_head(who)}
 학습자가 뜻을 알 수 있게 {native}로 번역하라.
 - 뜻을 그대로 자연스럽게 옮겨라. 설명·주석·괄호 풀이를 붙이지 마라.
 - 「호아랑」 같은 이름은 소리 나는 대로 옮겨라.
+{_TR_QUOTE_RULE if who == "feedback" else ""}- 문단이 나뉘어 있으면 문단을 그대로 나눠라.
 - 번역문만 tr 에 넣어라.
 [한국어]
 {text}
 JSON만 출력: {{"tr":""}}"""
 
 
+def _tr_lines_prompt(lines: list, native: str, who: str) -> str:
+    """★ v168 — 여러 줄(요소별 판정 근거 등)을 한 번에. 줄마다 따로, 순서·개수 그대로."""
+    numbered = "\n".join(f"{i + 1}. {l}" for i, l in enumerate(lines))
+    return f"""{_tr_head(who)}
+학습자가 뜻을 알 수 있게 아래 {len(lines)}줄을 한 줄씩 {native}로 번역하라.
+- 줄마다 따로 옮겨라. 순서와 개수를 그대로 지켜라(정확히 {len(lines)}개). 앞의 번호는 옮기지 마라.
+- 뜻을 그대로 자연스럽게 옮겨라. 설명·주석·괄호 풀이를 붙이지 마라.
+- 「호아랑」 같은 이름은 소리 나는 대로 옮겨라.
+{_TR_QUOTE_RULE if who == "feedback" else ""}[한국어 — {len(lines)}줄]
+{numbered}
+JSON만 출력: {{"trs":["…", "…"]}}"""
+
+
+def _clean_keep_nl(v, limit: int) -> str:
+    """★ v168 — 총평은 두 문단이다. _clean_str 은 줄바꿈까지 한 칸으로 뭉갠다 — 문단을 살린다."""
+    if not isinstance(v, str):
+        return ""
+    v = re.sub(r"[ \t\r\f\v]+", " ", v)
+    v = re.sub(r" *\n *", "\n", v)
+    v = re.sub(r"\n{3,}", "\n\n", v)
+    return v.strip()[:limit]
+
+
+def _tr_cache_put(key, tr: str) -> None:
+    _TR_CACHE[key] = tr
+    while len(_TR_CACHE) > _TR_CACHE_MAX:
+        _TR_CACHE.pop(next(iter(_TR_CACHE)))
+
+
+async def _translate_lines(raw, lang: str, native: str, who: str) -> dict:
+    """★ v168 — 여러 줄을 한 번의 호출로. 이미 옮긴 줄은 다시 묻지 않는다.
+    못 옮긴 줄은 빈 문자열 — 화면은 그 줄만 한국어로 둔다."""
+    lines = [_clean_str(x, 300) for x in (raw or [])[:12]]
+    out = [""] * len(lines)
+    if not native or not any(lines):
+        return {"ok": False, "trs": out}
+    keyf = (lambda l: (lang, l)) if who == "ai" else (lambda l: (lang, l, who))
+    miss = []
+    for i, l in enumerate(lines):
+        if not l:
+            continue
+        if keyf(l) in _TR_CACHE:
+            out[i] = _TR_CACHE[keyf(l)]
+        elif l not in [lines[j] for j in miss]:
+            miss.append(i)
+    if miss:
+        data = await _gen_json(_tr_lines_prompt([lines[i] for i in miss], native, who),
+                               timeout_s=12.0, temperature=0.2)
+        trs = data.get("trs") if isinstance(data, dict) else None
+        if isinstance(trs, list) and len(trs) == len(miss):
+            for j, i in enumerate(miss):
+                tr = _clean_str(trs[j], 600)
+                if tr and tr != lines[i]:
+                    _tr_cache_put(keyf(lines[i]), tr)
+        for i, l in enumerate(lines):                 # 같은 줄이 둘 이상이어도 함께 채운다
+            if l and not out[i] and keyf(l) in _TR_CACHE:
+                out[i] = _TR_CACHE[keyf(l)]
+    return {"ok": any(out), "trs": out}
+
+
 @app.post("/translate")
 async def translate_line(request: Request):
-    """호아랑 말풍선 한 개 → 화면 언어 번역. 실패하면 ok=false (화면은 한국어를 그대로 둔다)."""
+    """호아랑 말풍선 한 개 → 화면 언어 번역. 실패하면 ok=false (화면은 한국어를 그대로 둔다).
+    ★ v168 — who="feedback"(총평·판정 근거), lines=[…](여러 줄을 한 번에)도 받는다."""
     try:
         body = await request.json()
     except Exception:
         body = {}
     if not isinstance(body, dict):
         body = {}
-    text = _clean_str(body.get("text"), 600)
     lang = _clean_str(body.get("lang"), 5).lower()
     native = LANG_NAMES.get(lang, "")
     # ★ v166 — who: "ai"(호아랑 말풍선, 기본) · "learner"(도움말 — 학습자가 할 말)
-    who = "learner" if _clean_str(body.get("who"), 10).lower() == "learner" else "ai"
+    # ★ v168 — "feedback"(결과 화면의 총평·판정 근거)
+    _w = _clean_str(body.get("who"), 10).lower()
+    who = _w if _w in ("learner", "feedback") else "ai"
+    if isinstance(body.get("lines"), list):
+        return await _translate_lines(body.get("lines"), lang, native, who)
+    # 총평은 두 문단이고 길다 — 문단을 살리고 조금 더 받는다
+    text = (_clean_keep_nl(body.get("text"), 1200) if who == "feedback"
+            else _clean_str(body.get("text"), 600))
     if not text or not native:
         return {"ok": False, "tr": ""}
     key = (lang, text) if who == "ai" else (lang, text, who)
     if key in _TR_CACHE:
         return {"ok": True, "tr": _TR_CACHE[key], "cached": True}
-    data = await _gen_json(_tr_prompt(text, native, who), timeout_s=10.0, temperature=0.2)
-    tr = _clean_str(data.get("tr"), 1200) if isinstance(data, dict) else ""
+    data = await _gen_json(_tr_prompt(text, native, who), timeout_s=(15.0 if who == "feedback" else 10.0),
+                           temperature=0.2)
+    if who == "feedback":
+        tr = _clean_keep_nl(data.get("tr"), 2400) if isinstance(data, dict) else ""
+    else:
+        tr = _clean_str(data.get("tr"), 1200) if isinstance(data, dict) else ""
     if not tr or tr == text:
         return {"ok": False, "tr": ""}
-    _TR_CACHE[key] = tr
-    while len(_TR_CACHE) > _TR_CACHE_MAX:
-        _TR_CACHE.pop(next(iter(_TR_CACHE)))
+    _tr_cache_put(key, tr)
     return {"ok": True, "tr": tr}
 
 

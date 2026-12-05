@@ -1001,6 +1001,12 @@
         .hoa-nf-copy { width: 100%; box-sizing: border-box; padding: 9px 11px; margin: -4px 0 14px; border-radius: 10px;
             border: 1.5px solid var(--accent-soft); background: #F7F4EC; color: var(--ink); font-size: 12px; text-align: center; }
         .hoa-nf .consent-actions .action-btn { padding: 12px 16px; font-size: 14px; }
+
+        /* ── ★ v168 — 총평·판정 근거: 기본은 학습자 언어, 누르면 한국어 ↔ 다시 학습자 언어 ── */
+        .fb-tr-able { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .fb-tr-busy { opacity: 0.55; transition: opacity 0.2s; }
+        .fb-hint { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: left; }
+        .fb-hint[hidden] { display: none; }
         .kakao-banner { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 200; background: #3D2C26; color: #fff; font-size: 12px; line-height: 1.5; padding: 10px 14px; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; text-align: center; }
         .kakao-banner.show { display: flex; }
         .kakao-banner button { border: none; border-radius: 8px; background: var(--kakao-yellow); color: #1A1A1A; font-weight: 800; font-size: 12px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
@@ -1831,8 +1837,11 @@
             transform: translateX(102%); opacity: 0; visibility: hidden;
             transition: transform 0.42s cubic-bezier(0.22, 1, 0.28, 1), opacity 0.3s, visibility 0.3s; }
         .hv-scaffold.show { transform: translateX(0); opacity: 1; visibility: visible; }
-        .hv-scaffold::before { content: "🪜"; position: absolute; left: -15px; top: 12px; font-size: 17px;
-            background: var(--dan-gold); border-radius: 50%; width: 30px; height: 30px;
+        .hv-scaffold::before { content: ""; position: absolute; left: -15px; top: 12px; font-size: 17px;
+            /* ★ v169 — 노토 사다리: 격자 그림을 안쪽 18px(content-box)에만, 금색은 바깥까지 */
+            background: url("/static/emoji/noto.webp?v=169") 54.5455% 81.8182% / 1200% 1200% no-repeat content-box,
+                        linear-gradient(var(--dan-gold), var(--dan-gold)) border-box;
+            box-sizing: border-box; padding: 6px; border-radius: 50%; width: 30px; height: 30px;
             display: flex; align-items: center; justify-content: center;
             box-shadow: 0 4px 10px -4px rgba(0,0,0,0.5); }
         .hvs-title { font-size: 11px; font-weight: 800; color: var(--navy); margin: 0 0 6px 18px; }
@@ -1896,6 +1905,21 @@
         @media (prefers-contrast: more) {
             .action-btn, .home-card, .ptt-btn, .home-dl-btn, .pr-mic { background-image: none; }
         }
+        /* ── ★ v169 — 노토 이모지 그림 ──
+           이모지 글자는 그대로 두고(span.ne 안에 남김) 그 자리에 구글 노토 그림을 보인다.
+           그림은 한 장짜리 격자(noto.webp)에서 칸을 골라 쓴다 — 위치·크기는 JS 가 칸마다 인라인으로 준다.
+           글자는 상자 밖으로 밀어 감춘다 → 복사·textContent·연구 자료는 원래 이모지 그대로.
+           다른 규칙(…span 에 크기·여백·배경을 주는 것)에 휩쓸리지 않게 !important 로 묶는다. */
+        .ne { display: inline-block !important; width: 1.2em !important; height: 1.2em !important;
+              margin: 0 0.04em !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+              font-size: inherit !important; line-height: 1.2em !important; vertical-align: -0.24em !important;
+              flex: none !important; float: none !important; box-shadow: none !important;
+              background-color: transparent !important; background-repeat: no-repeat !important;
+              overflow: hidden !important; white-space: nowrap !important; text-indent: 3em !important;
+              color: transparent !important; text-shadow: none !important; }
+        /* 홈 카드 — 로드아이콘(움직이는 아이콘, 계속 움직임)은 밝은 타일 위에. 요소 배우기 = 사다리 · 주제 대화 = 두 사람 · 자유 대화 = 말풍선(…) */
+        .hc-emoji.hc-lord { background: #FFF6EA; }
+        .hc-emoji.hc-lord img { width: 40px; height: 40px; display: block; }
     </style>
 </head>
 <body data-screen="home"><!-- 화면 상태: home | chat | feedback (방안 A: 홈+대화 분리) -->
@@ -2433,15 +2457,15 @@
     <!-- ★ v128 — 제시·연습·적용 가운데 「제시」와 「연습」을 챗봇으로 끌어온 자리.
          주제 대화(적용)보다 위에 둔다. 순서가 곧 안내다. -->
     <button type="button" class="home-card hc-idc" id="homeIdcCard">
-        <span class="hc-emoji"><svg class="ic ic-xl"><use href="#ic-ladder"></use></svg></span>
+        <span class="hc-emoji hc-lord"><img src="/static/lordicon/wired-flat-1730-ladder-hover-pinch.webp?v=169" alt="" width="40" height="40" decoding="async"></span>
         <span class="hc-txt"><span class="hc-title" id="hcIdcTitleEl"></span><span class="hc-desc" id="hcIdcDescEl"></span></span>
     </button>
     <button type="button" class="home-card hc-rp" id="homeRpCard">
-        <span class="hc-emoji"><svg class="ic ic-xl"><use href="#ic-topic"></use></svg></span>
+        <span class="hc-emoji hc-lord"><img src="/static/lordicon/doodle-color-981-avatars-chatting-hover-conversation.webp?v=169" alt="" width="40" height="40" decoding="async"></span>
         <span class="hc-txt"><span class="hc-title" id="hcRpTitleEl"></span><span class="hc-desc" id="hcRpDescEl"></span></span>
     </button>
     <button type="button" class="home-card hc-free" id="homeFreeCard">
-        <span class="hc-emoji"><svg class="ic ic-xl"><use href="#ic-free"></use></svg></span>
+        <span class="hc-emoji hc-lord"><img src="/static/lordicon/doodle-color-4084-message-dots-hover-pinch.webp?v=169" alt="" width="40" height="40" decoding="async"></span>
         <span class="hc-txt"><span class="hc-title" id="hcFreeTitleEl"></span><span class="hc-desc" id="hcFreeDescEl"></span></span>
     </button>
     <!-- 오늘의 퀘스트 — 자리를 차지하지 않도록 작은 버튼만 두고,
@@ -2512,6 +2536,8 @@
             <div class="src-row"><span class="src-k">효과음</span><span class="src-v">「전통악기 징」 — (재)전주정보문화산업진흥원<br>공유마당 (KOGL 제1유형)</span></div>
             <div class="src-row"><span class="src-k">문양</span><span class="src-v">소슬빗살 — 국립문화유산연구원 「한국의 전통문양」</span></div>
             <div class="src-row"><span class="src-k">아이콘</span><span class="src-v">Lucide (ISC License)</span></div>
+            <div class="src-row"><span class="src-k">이모지</span><span class="src-v">Noto Emoji — Copyright 2013 Google LLC<br>SIL Open Font License 1.1 · <a href="/static/emoji/LICENSE.txt" target="_blank" rel="noopener">라이선스 전문</a></span></div>
+            <div class="src-row"><span class="src-k">움직이는 아이콘</span><span class="src-v"><a href="https://lordicon.com/" target="_blank" rel="noopener">Animated icons by Lordicon.com</a></span></div>
             <div class="src-row"><span class="src-k">음성·대화</span><span class="src-v">Google Gemini Live API</span></div>
             <div class="src-row"><span class="src-k">버전</span><span class="src-v" id="srcVerEl"></span></div>
             <div class="src-row"><span class="src-k">만든이</span><span class="src-v">LeeNamho · namho1210@naver.com<br>중앙대학교 국어국문학과 한국어교육학전공</span></div>
@@ -2639,38 +2665,38 @@
              「어떻게 말해야 하나」를 말로 알려 준다. 그게 학습자가 실제로 쓸 정보다. -->
         <div class="style-line" id="styleLine" hidden></div>
         <div class="fader-section fader-collapsed" id="faderSection">
-            <p class="section-title" id="styleTitle">🎚️ 대화 스타일 조절</p>
+            <p class="section-title" id="styleTitle">🎚️ 대화 설정</p>
             <div class="fader-group">
                 <div class="fader-header">
-                    <span class="fader-label" id="distLabel">친밀도 (Distance)</span>
+                    <span class="fader-label" id="distLabel">친밀도</span>
                     <span class="fader-value" id="distValue">70 · 친한 사이</span>
                 </div>
                 <div class="fader-row">
                     <span class="end-label" id="distLowLbl">낯선 사이</span>
                     <input type="range" id="distSlider" min="0" max="100" value="75" step="1">
-                    <span class="end-label" id="distHighLbl">절친</span>
+                    <span class="end-label" id="distHighLbl">절친(BFF)</span>
                 </div>
             </div>
             <div class="fader-group">
                 <div class="fader-header">
-                    <span class="fader-label" id="powerLabel">사용자 지위 (Power)</span>
+                    <span class="fader-label" id="powerLabel">내 지위</span>
                     <span class="fader-value" id="powerValue">50 · 대등한 관계</span>
                 </div>
                 <div class="fader-row">
-                    <span class="end-label" id="powerLowLbl">하급자</span>
+                    <span class="end-label" id="powerLowLbl">아랫사람</span>
                     <input type="range" id="powerSlider" min="0" max="100" value="50" step="1">
-                    <span class="end-label" id="powerHighLbl">상급자</span>
+                    <span class="end-label" id="powerHighLbl">윗사람</span>
                 </div>
             </div>
             <!-- v95 · 비계 넛지의 세기. 학습자가 상한을 정하고, 그 아래에서는
                  실현 여부에 따른 자동 페이딩이 그대로 돈다. -->
             <div class="fader-group">
                 <div class="fader-header">
-                    <span class="fader-label" id="scafLabel">🪜 도와주기</span>
+                    <span class="fader-label" id="scafLabel">🪜 호아랑 도움</span>
                     <span class="fader-value" id="scafValue">보통</span>
                 </div>
                 <div class="fader-row">
-                    <span class="end-label" id="scafLowLbl">안 도와주기</span>
+                    <span class="end-label" id="scafLowLbl">없음</span>
                     <input type="range" id="scafSlider" min="0" max="3" value="3" step="1">
                     <span class="end-label" id="scafHighLbl">많이</span>
                 </div>
@@ -2696,7 +2722,7 @@
              주제 대화의 D/P는 설정 화면에서 정해지므로 여기선 숨김. 페이더는 JS가 이 안으로 옮긴다. -->
         <div class="chat-style-bar hidden" id="chatStyleBar">
             <button type="button" class="csb-toggle" id="csbToggle">
-                <span id="csbTitleEl">⚙️ 대화 스타일</span><span class="chev">▾</span>
+                <span id="csbTitleEl">⚙️ 대화 설정</span><span class="chev">▾</span>
             </button>
             <div class="csb-body" id="csbBody"></div>
         </div>
@@ -2826,8 +2852,98 @@
     let partialTimer = null, partialBusy = false;
 
     /* ── 지연 진단 (📶 서버왕복 · ⬆ 업로드적체 · ⏱ 응답소요) ── */
-    const APP_VERSION = "v167 (2026-12-03)"; // 버전 올릴 때 날짜도 함께 갱신
+    const APP_VERSION = "v169 (2026-12-05)"; // 버전 올릴 때 날짜도 함께 갱신
     console.log("호아랑 클라이언트 " + APP_VERSION);
+
+    /* ── ★ v169 — 노토 이모지: 화면의 이모지 글자를 구글 노토 그림으로 보이게 한다 ──
+       · 이모지 글자는 그대로 둔다. span.ne 로 감싸고 그 바탕에 그림을 깐다.
+       · 그림 133개는 한 장(static/emoji/noto.webp, 12칸 격자)에 묶여 있다 — 깃허브 웹 올리기는
+         한 번에 100개까지라 낱장으로는 못 올린다. 순서는 NOTO_KEYS 순서(코드포인트 정렬).
+         → 복사한 글·textContent·연구 자료(json·txt)는 지금처럼 원래 이모지.
+       · 입력칸·국기·SVG·스크립트는 건드리지 않는다. 다른 이모지와 이어진 묶음(ZWJ)·피부색이 붙은 것도 그대로.
+       · 화면에 새 글이 들어오면(MutationObserver) 그때그때 바꾼다.
+       · 주소에 ?noto=0 을 붙이면 끈다(진단용). */
+    const NOTO_V = "169";
+    const NOTO_KEYS = "1f308 1f30f 1f310 1f319 1f338 1f340 1f381 1f382 1f389 1f399 1f39a 1f3a4 1f3a5 1f3a7 1f3ac 1f3ad 1f3af 1f3b2 1f3c5 1f3c6 1f3e0 1f407 1f422 1f42f 1f440 1f442 1f44b 1f44c 1f44d 1f44f 1f467 1f468 1f469 1f495 1f496 1f4a1 1f4a2 1f4a7 1f4aa 1f4ac 1f4ad 1f4af 1f4bb 1f4c4 1f4cd 1f4f1 1f4f6 1f4f7 1f501 1f50a 1f517 1f525 1f527 1f534 1f5c2 1f5e3 1f5fa 1f600 1f601 1f602 1f603 1f604 1f605 1f606 1f607 1f609 1f60a 1f60b 1f60c 1f60d 1f60e 1f610 1f614 1f615 1f618 1f61e 1f61f 1f620 1f621 1f622 1f623 1f624 1f625 1f62c 1f62d 1f62e 1f62f 1f631 1f632 1f633 1f634 1f642 1f644 1f647 1f64b 1f64c 1f64f 1f914 1f916 1f917 1f91d 1f923 1f929 1f92d 1f970 1f973 1f97a 1f9d1 1f9d2 1f9d3 1f9e0 1f9ed 1f9ee 1f9fe 1fa9c 1fae1 2328 23f3 23f8 25b6 2600 2615 2699 26a0 26a1 2705 270c 270f 2728 2757 2764 2b06 2b50".split(" ");
+    // 기본이 「글자 모양」인 것 — 뒤에 FE0F(이모지 모양으로)가 붙었을 때만 그림으로 바꾼다
+    const NOTO_COLS = 12, NOTO_ROWS = Math.ceil(NOTO_KEYS.length / NOTO_COLS);
+    const NOTO_IDX = new Map(NOTO_KEYS.map((k, i) => [k, i]));
+    const NOTO_URL = "url(/static/emoji/noto.webp?v=" + NOTO_V + ")";
+    const NOTO_SIZE = (NOTO_COLS * 100) + "% " + (NOTO_ROWS * 100) + "%";
+    function notoPos(ix) {
+        const c = ix % NOTO_COLS, r = Math.floor(ix / NOTO_COLS);
+        return (NOTO_COLS > 1 ? c * 100 / (NOTO_COLS - 1) : 0) + "% " + (NOTO_ROWS > 1 ? r * 100 / (NOTO_ROWS - 1) : 0) + "%";
+    }
+    const NOTO_TEXT_DEFAULT = new Set("1f399 1f39a 1f5c2 1f5e3 1f5fa 2328 23f8 25b6 2600 2699 26a0 270c 270f 2764 2b06".split(" "));
+    const NOTO_SKIP = "script,style,textarea,input,select,option,svg,title,noscript,[contenteditable='true'],.ne,.flag,.no-noto";
+    const NOTO_RE = (() => {
+        const alts = NOTO_KEYS.map((k) => {
+            const ch = k.split("-").map((h) => String.fromCodePoint(parseInt(h, 16))).join("");
+            return NOTO_TEXT_DEFAULT.has(k) ? ch + "\\uFE0F" : ch + "\\uFE0F?";
+        });
+        alts.sort((a, b) => b.length - a.length);
+        return new RegExp(alts.join("|"), "gu");
+    })();
+    function notoKeyOf(e) {
+        return Array.from(e).map((c) => c.codePointAt(0)).filter((cp) => cp !== 0xFE0F)
+            .map((cp) => cp.toString(16)).join("-");
+    }
+    function notoWrap(tn) {
+        const s = tn && tn.data;
+        if (!s || s.length > 20000) return;
+        NOTO_RE.lastIndex = 0;
+        if (!NOTO_RE.test(s)) return;
+        const par = tn.parentNode;
+        const el = tn.parentElement;
+        if (!par || (el && el.closest(NOTO_SKIP))) return;
+        NOTO_RE.lastIndex = 0;
+        let m, last = 0, frag = null;
+        while ((m = NOTO_RE.exec(s))) {
+            const i = m.index, e = m[0], j = i + e.length;
+            const nx = s.charCodeAt(j);
+            if (nx === 0x200D || s.charCodeAt(i - 1) === 0x200D ||
+                (nx === 0xD83C && s.charCodeAt(j + 1) >= 0xDFFB && s.charCodeAt(j + 1) <= 0xDFFF)) continue;
+            const k = notoKeyOf(e), ix = NOTO_IDX.get(k);
+            if (ix === undefined) continue;
+            if (!frag) frag = document.createDocumentFragment();
+            if (i > last) frag.appendChild(document.createTextNode(s.slice(last, i)));
+            const sp = document.createElement("span");
+            sp.className = "ne";
+            sp.dataset.k = k;
+            sp.style.backgroundImage = NOTO_URL;
+            sp.style.backgroundSize = NOTO_SIZE;
+            sp.style.backgroundPosition = notoPos(ix);
+            sp.textContent = e;
+            frag.appendChild(sp);
+            last = j;
+        }
+        if (!frag) return;
+        if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+        par.replaceChild(frag, tn);
+    }
+    function notoScan(root) {
+        if (!root) return;
+        if (root.nodeType === 3) { notoWrap(root); return; }
+        if (root.nodeType !== 1 && root.nodeType !== 11) return;
+        if (root.nodeType === 1 && root.closest(NOTO_SKIP)) return;
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const list = [];
+        for (let n = w.nextNode(); n; n = w.nextNode()) list.push(n);
+        list.forEach(notoWrap);
+    }
+    const notoOff = /[?&]noto=0/.test(location.search);
+    if (!notoOff && typeof MutationObserver !== "undefined") {
+        try {
+            notoScan(document.body);
+            new MutationObserver((ms) => {
+                for (const m of ms) {
+                    if (m.type === "characterData") { if (m.target.isConnected) notoWrap(m.target); }
+                    else m.addedNodes.forEach((n) => { if (n.isConnected) notoScan(n); });
+                }
+            }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        } catch (e) { console.warn("[노토 이모지]", e); }
+    }
+    window.__noto = { scan: notoScan, wrap: notoWrap, key: notoKeyOf, pos: notoPos, re: NOTO_RE, keys: NOTO_KEYS, cols: NOTO_COLS, rows: NOTO_ROWS, off: notoOff };
     let pingTimer = null, lastRtt = null, lastTurnSec = null, userTextAt = null;
     const netStatEl = document.getElementById("netStat");
     // 주소에 ?net=1 을 붙이면 지연 표시를 다시 켠다 (선생님 진단용)
@@ -4243,6 +4359,98 @@
     };
     for (const _l in I18N_NOTICE) { if (I18N[_l]) Object.assign(I18N[_l], I18N_NOTICE[_l]); }
 
+    /* ══ ★ v168 — 총평 아래 한 줄 안내: 지금 무엇이 보이는지, 누르면 무엇이 되는지 ══
+       fbTapKo = 번역을 보는 중(기본) · fbTapTr = 한국어를 보는 중 */
+    const I18N_FBTAP = {
+        ko: { fbTapKo:"누르면 한국어로 볼 수 있어요", fbTapTr:"누르면 다시 번역으로 볼 수 있어요" },
+        en: { fbTapKo:"Tap to see it in Korean", fbTapTr:"Tap to see the translation" },
+        zh: { fbTapKo:"点击可查看韩语原文", fbTapTr:"点击可查看翻译" },
+        ja: { fbTapKo:"タップすると韓国語で見られます", fbTapTr:"タップすると翻訳に戻ります" },
+        vi: { fbTapKo:"Chạm để xem bằng tiếng Hàn", fbTapTr:"Chạm để xem bản dịch" },
+        th: { fbTapKo:"แตะเพื่อดูเป็นภาษาเกาหลี", fbTapTr:"แตะเพื่อดูคำแปล" },
+        id: { fbTapKo:"Ketuk untuk melihat dalam bahasa Korea", fbTapTr:"Ketuk untuk melihat terjemahan" },
+        mn: { fbTapKo:"Дарж солонгосоор харна уу", fbTapTr:"Дарж орчуулгыг харна уу" },
+        uz: { fbTapKo:"Koreyschasini koʻrish uchun bosing", fbTapTr:"Tarjimani koʻrish uchun bosing" },
+        ru: { fbTapKo:"Нажмите, чтобы увидеть по-корейски", fbTapTr:"Нажмите, чтобы увидеть перевод" },
+        es: { fbTapKo:"Toca para verlo en coreano", fbTapTr:"Toca para ver la traducción" },
+        fr: { fbTapKo:"Touchez pour voir en coréen", fbTapTr:"Touchez pour voir la traduction" },
+        ne: { fbTapKo:"कोरियनमा हेर्न थिच्नुहोस्", fbTapTr:"अनुवाद हेर्न थिच्नुहोस्" },
+        lo: { fbTapKo:"ແຕະເພື່ອເບິ່ງເປັນພາສາເກົາຫຼີ", fbTapTr:"ແຕະເພື່ອເບິ່ງຄຳແປ" },
+        my: { fbTapKo:"ကိုရီးယားလို ကြည့်ရန် နှိပ်ပါ", fbTapTr:"ဘာသာပြန်ကို ကြည့်ရန် နှိပ်ပါ" },
+        km: { fbTapKo:"ចុចដើម្បីមើលជាភាសាកូរ៉េ", fbTapTr:"ចុចដើម្បីមើលការបកប្រែ" },
+        uk: { fbTapKo:"Натисніть, щоб побачити корейською", fbTapTr:"Натисніть, щоб побачити переклад" },
+        ky: { fbTapKo:"Корейче көрүү үчүн басыңыз", fbTapTr:"Котормону көрүү үчүн басыңыз" },
+    };
+    for (const _l in I18N_FBTAP) { if (I18N[_l]) Object.assign(I18N[_l], I18N_FBTAP[_l]); }
+
+    /* ══ ★ v168 — 대화 설정 화면의 말을 쉽게 (저자 결정, 2026-12-03) ══
+       「대화 스타일 조절 · 친밀도 (Distance) · 사용자 지위 (Power) · 하급자/상급자 · 도와주기 · 안 도와주기」는
+       연구 용어였다. 학습자가 읽는 말로 바꾼다.
+         제목  대화 설정
+         친밀도  낯선 사이 · 아는 사이 · 적당한 사이 · 친한 사이 · 절친(BFF)
+         내 지위  아랫사람 · 조금 아래 · 비슷해요 · 조금 위 · 윗사람
+         호아랑 도움  없음 · 조금 · 보통 · 많이
+       ★ 글자만 바뀐다. 페이더 값(D·P 0~100, 도움 0~3)과 연구 기록(친밀도(D)·지위(P)·도와주기(비계))은 그대로.
+       ★ 앞의 사전들이 모두 합쳐진 뒤에 덮어쓴다 — 예전 문구는 앞 블록에 남아 있어도 화면에는 안 나온다. */
+    const I18N_STYLE = {
+        ko: { styleTitle:"🎚️ 대화 설정", csbTitle:"⚙️ 대화 설정", distLabel:"친밀도", distHigh:"절친(BFF)",
+              distLv:["낯선 사이","아는 사이","적당한 사이","친한 사이","절친(BFF)"],
+              powerLabel:"내 지위", powerLow:"아랫사람", powerHigh:"윗사람",
+              powerLv:["아랫사람","조금 아래","비슷해요","조금 위","윗사람"], scafTitle:"호아랑 도움", scaf0:"없음" },
+        en: { styleTitle:"🎚️ Conversation settings", csbTitle:"⚙️ Conversation settings", distLabel:"Closeness",
+              powerLabel:"My position", powerLow:"Lower", powerHigh:"Higher",
+              powerLv:["Lower","A bit lower","About the same","A bit higher","Higher"], scafTitle:"Hoarang's help", scaf0:"None" },
+        zh: { styleTitle:"🎚️ 对话设置", csbTitle:"⚙️ 对话设置", distLabel:"亲密度",
+              powerLabel:"我的地位", powerLow:"较低", powerHigh:"较高",
+              powerLv:["较低","稍低","差不多","稍高","较高"], scafTitle:"Hoarang的帮助", scaf0:"无" },
+        ja: { styleTitle:"🎚️ 会話の設定", csbTitle:"⚙️ 会話の設定", distLabel:"親しさ",
+              powerLabel:"自分の立場", powerLow:"目下", powerHigh:"目上",
+              powerLv:["目下","少し下","同じくらい","少し上","目上"], scafTitle:"ホアランの手助け", scaf0:"なし" },
+        vi: { styleTitle:"🎚️ Cài đặt hội thoại", csbTitle:"⚙️ Cài đặt hội thoại", distLabel:"Độ thân thiết",
+              powerLabel:"Vị trí của tôi", powerLow:"Thấp hơn", powerHigh:"Cao hơn",
+              powerLv:["Thấp hơn","Hơi thấp hơn","Ngang nhau","Hơi cao hơn","Cao hơn"], scafTitle:"Hoarang giúp đỡ", scaf0:"Không" },
+        th: { styleTitle:"🎚️ ตั้งค่าการสนทนา", csbTitle:"⚙️ ตั้งค่าการสนทนา", distLabel:"ความสนิท",
+              powerLabel:"ฐานะของฉัน", powerLow:"ต่ำกว่า", powerHigh:"สูงกว่า",
+              powerLv:["ต่ำกว่า","ต่ำกว่านิดหน่อย","พอ ๆ กัน","สูงกว่านิดหน่อย","สูงกว่า"], scafTitle:"ความช่วยเหลือจาก Hoarang", scaf0:"ไม่มี" },
+        id: { styleTitle:"🎚️ Pengaturan percakapan", csbTitle:"⚙️ Pengaturan percakapan", distLabel:"Keakraban",
+              powerLabel:"Posisiku", powerLow:"Lebih rendah", powerHigh:"Lebih tinggi",
+              powerLv:["Lebih rendah","Sedikit lebih rendah","Kurang lebih sama","Sedikit lebih tinggi","Lebih tinggi"], scafTitle:"Bantuan Hoarang", scaf0:"Tidak ada" },
+        mn: { styleTitle:"🎚️ Ярианы тохиргоо", csbTitle:"⚙️ Ярианы тохиргоо", distLabel:"Дотно байдал",
+              powerLabel:"Миний байр суурь", powerLow:"Доор", powerHigh:"Дээр",
+              powerLv:["Доор","Арай доор","Ойролцоо","Арай дээр","Дээр"], scafTitle:"Hoarang-ийн тусламж", scaf0:"Байхгүй" },
+        uz: { styleTitle:"🎚️ Suhbat sozlamalari", csbTitle:"⚙️ Suhbat sozlamalari", distLabel:"Yaqinlik",
+              powerLabel:"Mening mavqeyim", powerLow:"Pastroq", powerHigh:"Yuqoriroq",
+              powerLv:["Pastroq","Biroz pastroq","Taxminan teng","Biroz yuqoriroq","Yuqoriroq"], scafTitle:"Hoarang yordami", scaf0:"Yoʻq" },
+        ru: { styleTitle:"🎚️ Настройки разговора", csbTitle:"⚙️ Настройки разговора", distLabel:"Близость",
+              powerLabel:"Моё положение", powerLow:"Ниже", powerHigh:"Выше",
+              powerLv:["Ниже","Чуть ниже","Примерно наравне","Чуть выше","Выше"], scafTitle:"Помощь Hoarang", scaf0:"Нет" },
+        es: { styleTitle:"🎚️ Ajustes de la conversación", csbTitle:"⚙️ Ajustes de la conversación", distLabel:"Cercanía",
+              powerLabel:"Mi posición", powerLow:"Más baja", powerHigh:"Más alta",
+              powerLv:["Más baja","Un poco más baja","Parecida","Un poco más alta","Más alta"], scafTitle:"Ayuda de Hoarang", scaf0:"Ninguna" },
+        fr: { styleTitle:"🎚️ Réglages de la conversation", csbTitle:"⚙️ Réglages de la conversation", distLabel:"Proximité",
+              powerLabel:"Ma position", powerLow:"Plus basse", powerHigh:"Plus haute",
+              powerLv:["Plus basse","Un peu plus basse","À peu près égale","Un peu plus haute","Plus haute"], scafTitle:"Aide de Hoarang", scaf0:"Aucune" },
+        ne: { styleTitle:"🎚️ कुराकानी सेटिङ", csbTitle:"⚙️ कुराकानी सेटिङ", distLabel:"नजिकपन",
+              powerLabel:"मेरो स्थान", powerLow:"तल", powerHigh:"माथि",
+              powerLv:["तल","अलि तल","उस्तै","अलि माथि","माथि"], scafTitle:"होआराङको मद्दत", scaf0:"छैन" },
+        lo: { styleTitle:"🎚️ ຕັ້ງຄ່າການສົນທະນາ", csbTitle:"⚙️ ຕັ້ງຄ່າການສົນທະນາ", distLabel:"ຄວາມສະໜິດ",
+              powerLabel:"ຖານະຂອງຂ້ອຍ", powerLow:"ຕ່ຳກວ່າ", powerHigh:"ສູງກວ່າ",
+              powerLv:["ຕ່ຳກວ່າ","ຕ່ຳກວ່າໜ້ອຍໜຶ່ງ","ພໍໆກັນ","ສູງກວ່າໜ້ອຍໜຶ່ງ","ສູງກວ່າ"], scafTitle:"ການຊ່ວຍເຫຼືອຂອງ ໂຮອາລາງ", scaf0:"ບໍ່ມີ" },
+        my: { styleTitle:"🎚️ စကားပြော ဆက်တင်", csbTitle:"⚙️ စကားပြော ဆက်တင်", distLabel:"ရင်းနှီးမှု",
+              powerLabel:"ကျွန်ုပ်၏ အဆင့်", powerLow:"နိမ့်", powerHigh:"မြင့်",
+              powerLv:["နိမ့်","နည်းနည်းနိမ့်","တန်းတူလောက်","နည်းနည်းမြင့်","မြင့်"], scafTitle:"ဟိုအာရန်၏ အကူအညီ", scaf0:"မရှိ" },
+        km: { styleTitle:"🎚️ ការកំណត់ការសន្ទនា", csbTitle:"⚙️ ការកំណត់ការសន្ទនា", distLabel:"ភាពជិតស្និទ្ធ",
+              powerLabel:"ឋានៈរបស់ខ្ញុំ", powerLow:"ទាបជាង", powerHigh:"ខ្ពស់ជាង",
+              powerLv:["ទាបជាង","ទាបជាងបន្តិច","ប្រហាក់ប្រហែល","ខ្ពស់ជាងបន្តិច","ខ្ពស់ជាង"], scafTitle:"ជំនួយពី ហូអារ៉ាង", scaf0:"គ្មាន" },
+        uk: { styleTitle:"🎚️ Налаштування розмови", csbTitle:"⚙️ Налаштування розмови", distLabel:"Близькість",
+              powerLabel:"Моє становище", powerLow:"Нижче", powerHigh:"Вище",
+              powerLv:["Нижче","Трохи нижче","Приблизно нарівні","Трохи вище","Вище"], scafTitle:"Допомога Хоаран", scaf0:"Немає" },
+        ky: { styleTitle:"🎚️ Маек жөндөөлөрү", csbTitle:"⚙️ Маек жөндөөлөрү", distLabel:"Жакындык",
+              powerLabel:"Менин ордум", powerLow:"Төмөн", powerHigh:"Жогору",
+              powerLv:["Төмөн","Бир аз төмөн","Болжол менен бирдей","Бир аз жогору","Жогору"], scafTitle:"Хоаранг жардамы", scaf0:"Жок" },
+    };
+    for (const _l in I18N_STYLE) { if (I18N[_l]) Object.assign(I18N[_l], I18N_STYLE[_l]); }
+
 
     /* ══════════ 기기 언어를 먼저 본다 (v108) ══════════
        예전에는 저장된 것만 보고, 없으면 무조건 학습자가 직접 고르게 했다.
@@ -4353,6 +4561,114 @@
     function connFailInfo() {
         if (navigator.onLine === false) return { title: t("nfOffT"), msg: t("nfOffB") };
         return { title: t("nfConnT"), msg: t("nfConnB") };
+    }
+
+    /* ══════ ★ v168 — 총평·판정 근거: 기본은 학습자 언어 ══════
+       저자: 「총평과 판정 근거는 기본이 학습자 언어. 누르면 한국어로, 다시 누르면 학습자 언어로.」
+       · 서버는 여전히 한국어로 쓴다(1~4급 어휘). 연구 자료(json·txt)에도 한국어 원문만 남는다.
+         번역은 **화면에만** 덧씌운다.
+       · 총평은 쓰이는 대로 한국어로 흘러 들어오고, 다 쓰이면 번역으로 갈아 끼운다.
+       · 판정 근거는 여러 줄을 한 번에 옮긴다(/translate lines). 같은 줄은 다시 묻지 않는다.
+       · 번역을 못 받은 줄은 한국어 그대로 두고 누를 수 없게 한다.
+       · 따옴표 안의 한국어(학습자가 한 말·연습할 표현)는 서버가 번역하지 않고 그대로 둔다.
+       · 화면 언어가 한국어면 아무 일도 없다. */
+    const fbTrCache = new Map();               // "언어\u0001한국어" → 번역
+    const fbPending = new Map();               // 묻는 중인 것 — 주제·자유 결과 칸이 동시에 불러도 한 번
+    function fbTrOn() { return !!uiLang && uiLang !== "ko"; }
+    function fbKey(lang, ko) { return lang + "\u0001" + ko; }
+    function fbFetch(kos, lang) {
+        const uniq = [...new Set(kos.filter(k => k && !fbTrCache.has(fbKey(lang, k))))];
+        const pick = () => kos.map(k => fbTrCache.get(fbKey(lang, k)) || "");
+        if (!uniq.length) return Promise.resolve(pick());
+        const pkey = lang + "\u0002" + uniq.join("\u0003");
+        if (fbPending.has(pkey)) return fbPending.get(pkey).then(pick);
+        const body = uniq.length === 1
+            ? { text: uniq[0], lang: lang, who: "feedback" }
+            : { lines: uniq, lang: lang, who: "feedback" };
+        const p = Promise.resolve()
+            .then(() => fetch("/translate", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify(body) }))
+            .then(r => (r && r.ok) ? r.json() : null)
+            .then(j => {
+                if (!j) return;
+                if (uniq.length === 1 && j.ok && j.tr) fbTrCache.set(fbKey(lang, uniq[0]), j.tr);
+                if (Array.isArray(j.trs)) j.trs.forEach((tr, i) => { if (tr && uniq[i]) fbTrCache.set(fbKey(lang, uniq[i]), tr); });
+            })
+            .catch(() => {})
+            .then(() => { fbPending.delete(pkey); });
+        fbPending.set(pkey, p);
+        return p.then(pick);
+    }
+    function fbPaintHint(el) {
+        const h = el._fbHint;
+        if (!h) return;
+        h.hidden = !el.classList.contains("fb-tr-able");
+        h.textContent = "🌐 " + (el.classList.contains("fb-tr-on") ? t("fbTapKo") : t("fbTapTr"));
+    }
+    function fbShow(el, which) {               // which: "tr"(학습자 언어) | "ko"(한국어)
+        const ko = el.dataset.fbKo || "";
+        const tr = fbTrCache.get(fbKey(el.dataset.fbLang || "", ko)) || "";
+        if (which === "tr" && tr) { el.textContent = tr; el.classList.add("fb-tr-on"); }
+        else { el.textContent = ko; el.classList.remove("fb-tr-on"); }
+        fbPaintHint(el);
+    }
+    function fbBind(els, opts) {
+        const list = (Array.isArray(els) ? els : [els]).filter(Boolean);
+        if (!list.length) return Promise.resolve();
+        list.forEach(el => {
+            if (!el.dataset.fbKo) el.dataset.fbKo = el.textContent;
+            if (opts && opts.hint && !el._fbHint) {
+                const h = document.createElement("div");
+                h.className = "fb-hint"; h.hidden = true;
+                el.insertAdjacentElement("afterend", h);
+                el._fbHint = h;
+            }
+            if (!el._fbWired) {
+                el._fbWired = true;
+                el.addEventListener("click", () => {
+                    if (!el.classList.contains("fb-tr-able") || el.classList.contains("fb-tr-busy")) return;
+                    fbShow(el, el.classList.contains("fb-tr-on") ? "ko" : "tr");
+                });
+            }
+        });
+        if (!fbTrOn()) {                       // 한국어 화면 — 원문 그대로, 누를 것도 없다
+            list.forEach(el => { el.classList.remove("fb-tr-able", "fb-tr-on", "fb-tr-busy");
+                                 el.textContent = el.dataset.fbKo; fbPaintHint(el); });
+            return Promise.resolve();
+        }
+        const lang = uiLang;
+        list.forEach(el => { el.dataset.fbLang = lang; el.classList.add("fb-tr-able", "fb-tr-busy");
+                             el.classList.remove("fb-tr-on"); el.textContent = el.dataset.fbKo; fbPaintHint(el); });
+        return fbFetch(list.map(el => el.dataset.fbKo), lang).then(() => {
+            list.forEach(el => {
+                el.classList.remove("fb-tr-busy");
+                if (!el.dataset.fbKo || el.dataset.fbLang !== lang || uiLang !== lang) return;   // 그사이 바뀌었다
+                if (!fbTrCache.get(fbKey(lang, el.dataset.fbKo))) {     // 못 옮겼다 — 한국어 그대로
+                    el.classList.remove("fb-tr-able"); fbPaintHint(el); return;
+                }
+                fbShow(el, "tr");                                       // ★ 기본은 학습자 언어
+            });
+        });
+    }
+    function fbUnbind(el) {
+        if (!el) return;
+        el.classList.remove("fb-tr-able", "fb-tr-on", "fb-tr-busy");
+        delete el.dataset.fbKo; delete el.dataset.fbLang;
+        if (el._fbHint) el._fbHint.hidden = true;
+    }
+    /* 총평 칸에 글을 넣는 단 하나의 길 — 자리표시(「쓰는 중」·「못 만들었어요」)는 번역하지 않는다 */
+    function fbSetText(el, ko, placeholder) {
+        if (!el) return;
+        fbUnbind(el);
+        el.textContent = ko || "";
+        if (!placeholder && ko) fbBind(el, { hint: true });
+    }
+    /* 대화 도중이 아니라 결과를 보는 중에 화면 언어를 바꿨으면, 옮겨 둔 칸을 새 언어로 다시 옮긴다 */
+    function fbRelang() {
+        const els = [...document.querySelectorAll("[data-fb-ko]")];
+        if (!els.length) return;
+        fbBind(els.filter(el => !el._fbHint));
+        els.filter(el => el._fbHint).forEach(el => fbBind(el, { hint: true }));
     }
     /* ★ v154 — 화면 언어와 상관없이 **늘 한국어**로 부르는 이름.
        대화록(.txt)은 학습자에게 보이는 화면이 아니라 연구 자료다.
@@ -4775,6 +5091,7 @@
         document.getElementById("rpScPlayLbl").textContent = t("scPlayAll");
         document.getElementById("scfBtnLbl").textContent = t("scfBtnLbl");
         try { scfRelang(); } catch (e) {}   // ★ v166 — 펴 둔 도움말의 번역 칸도 새 언어로 (처음 불릴 때는 아직 없음)
+        try { fbRelang(); } catch (e) {}    // ★ v168 — 결과 화면의 총평·판정 근거도 새 언어로
         document.getElementById("rpResultTitleEl").textContent = t("rpResultTitle");
         document.getElementById("rpCloseBtn").textContent = t("rpHome");
         document.getElementById("rpGoalDice").title = t("sgDice");
@@ -5954,11 +6271,13 @@
             const p = document.createElement("div");
             p.className = "hlrn-rv"; p.textContent = L.review;
             box.appendChild(p);
+            fbBind(p, { hint: true });   // ★ v168 — 지난 기록에서도 학습자 언어 먼저
         }
         // ② 요소별로 무엇을 해냈나 — 결과 화면과 **같은 꼴**로 보인다(두 번 배울 것이 없게)
         if (items.length) {
             head(t("idcTitle"), (L.idcTotal ? L.idcTotal + t("rpPts") : ""));
             const lbl = { hi: t("idcHi"), mid: t("idcMid"), lo: t("idcLo") };
+            const hWhy = [];
             items.forEach((x) => {
                 const row = document.createElement("div");
                 row.className = "idc-row" + (x.scored === false ? " na" : "");
@@ -5975,10 +6294,12 @@
                     const w = document.createElement("div");
                     w.className = "idc-why"; w.textContent = x.why;
                     body.appendChild(w);
+                    hWhy.push(w);
                 }
                 row.appendChild(g); row.appendChild(body);
                 box.appendChild(row);
             });
+            fbBind(hWhy);   // ★ v168
         }
         // ③ 다음에 그대로 써 볼 한 마디 — 통째로 외워 쓸 수 있는 말만 온다
         if (says.length) {
@@ -6305,7 +6626,7 @@
         document.getElementById("fRevHeadEl").textContent = t("revHead");
         // 점수보다 총평이 먼저 와 있을 수 있다 — 담아 둔 것을 먼저 본다
         const _rv = (reviewBuf || (rpFinal && rpFinal.review) || "").trim();
-        document.getElementById("freeReviewEl").textContent = _rv || t("revWait");
+        fbSetText(document.getElementById("freeReviewEl"), _rv || t("revWait"), !_rv);   // ★ v168 — 학습자 언어 먼저
         if (!_rv) revWatchStart();
         document.getElementById("freeFbTitleEl").textContent = t("freeFbTitle");
 
@@ -8222,6 +8543,7 @@
                 : items.filter(x => x.scored).length + " / " + items.length;
         }
         const gradeLbl = { hi: t("idcHi"), mid: t("idcMid"), lo: t("idcLo"), na: "—" };
+        const whyEls = [];
         items.forEach(it => {
             const row = document.createElement("div");
             row.className = "idc-row" + (it.scored ? "" : " na");
@@ -8242,10 +8564,12 @@
                 w.className = "idc-why";
                 w.textContent = it.why;
                 body.appendChild(w);
+                whyEls.push(w);
             }
             row.appendChild(g); row.appendChild(body);
             list.appendChild(row);
         });
+        fbBind(whyEls);   // ★ v168 — 판정 근거도 학습자 언어 먼저(여러 줄을 한 번에 옮긴다)
     }
 
     /* 결과는 네 장이다 — 한 화면에 다 쏟으면 아무것도 안 읽힌다.
@@ -8449,7 +8773,7 @@
         // ④ 총평 — 아직 안 왔으면 '쓰는 중'으로 두고, 도착하면 그 자리에서 바뀐다
         document.getElementById("revHeadEl").textContent = t("revHead");
         const _rv2 = (reviewBuf || rpFinal.review || "").trim();
-        document.getElementById("rpReviewEl").textContent = _rv2 || t("revWait");
+        fbSetText(document.getElementById("rpReviewEl"), _rv2 || t("revWait"), !_rv2);   // ★ v168 — 학습자 언어 먼저
         if (!_rv2) revWatchStart();
         document.getElementById("rcScoreLbl").textContent = t("rcScore");
         document.getElementById("rcTurnsLbl").textContent = t("rcTurns");
@@ -11837,14 +12161,14 @@
                                카드가 0점인 채로 남는다. 프로파일과 같은 자리에서 고친다. */
                             document.getElementById("rcScoreVal").textContent =
                                 (rpFinal.idcTotal || 0) + t("rpPts");
-                            document.getElementById("rpReviewEl").textContent =
-                                (rpFinal.review || "").trim() || t("revNone");
+                            fbSetText(document.getElementById("rpReviewEl"),
+                                (rpFinal.review || "").trim() || t("revNone"), !(rpFinal.review || "").trim());
                         }
                         const fo = document.getElementById("freeFbOverlay");
                         if (fo && !fo.classList.contains("hidden")) {
                             renderIdcProfile(rpFinal.idc || [], rpFinal.idcTotal || 0, "freeIdcList", "freeIdcHead", true);
-                            document.getElementById("freeReviewEl").textContent =
-                                (rpFinal.review || "").trim() || t("revNone");
+                            fbSetText(document.getElementById("freeReviewEl"),
+                                (rpFinal.review || "").trim() || t("revNone"), !(rpFinal.review || "").trim());
                         }
                     } catch (e) {}
                 }
@@ -11857,7 +12181,7 @@
                     const txt = reviewBuf;
                     ["rpReviewEl", "freeReviewEl"].forEach(id => {
                         const el = document.getElementById(id);
-                        if (el) { el.textContent = txt; el.classList.add("writing"); }
+                        if (el) { fbUnbind(el); el.textContent = txt; el.classList.add("writing"); }
                     });
                 } catch (e) {}
             } else if (msg.type === "review_done") {
@@ -11869,7 +12193,7 @@
                     const txt = reviewBuf.trim() || t("revNone");
                     ["rpReviewEl", "freeReviewEl"].forEach(id => {
                         const el = document.getElementById(id);
-                        if (el) { el.textContent = txt; el.classList.remove("writing"); }
+                        if (el) { el.classList.remove("writing"); fbSetText(el, txt, !reviewBuf.trim()); }   // ★ v168
                     });
                     // 다 받은 뒤에 기록에 얹는다 (별점과 같은 자리)
                     const list = loadHistory();

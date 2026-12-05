@@ -156,8 +156,10 @@ setTimeout(async () => {
   ok("「연결에 실패했어요」는 뜨지 않는다", D.getElementById("hoaNfMsg").textContent.indexOf("연결에 실패") < 0);
   if (shown()) { tap(btns()[0]); await wait(80); }
   ok("브라우저 기본 알림창은 한 번도 안 불렸다", nativeCalls === 0, nativeCalls);
-  ok("화면 버전 v167", /const APP_VERSION = "v167 \(2026-12-03\)"/.test(html));
-  ok("캐시 이름 hoarang-v167", /const CACHE_NAME = 'hoarang-v167';/.test(fs.readFileSync("static/sw.js", "utf8")));
+  // 판 번호는 v167 이상이면 된다(뒤 판에서도 이 검사가 그대로 돌게)
+  const verOf = (s, re) => { const m = s.match(re); return m ? +m[1] : 0; };
+  ok("화면 버전 v167 이상", verOf(html, /const APP_VERSION = "v(\d+) \(/) >= 167);
+  ok("캐시 이름 hoarang-v167 이상", verOf(fs.readFileSync("static/sw.js", "utf8"), /const CACHE_NAME = 'hoarang-v(\d+)';/) >= 167);
 
   console.log("\n" + (bad ? "💥 " + bad + "건 실패" : "✅ 모두 통과"));
   process.exit(bad ? 1 : 0);

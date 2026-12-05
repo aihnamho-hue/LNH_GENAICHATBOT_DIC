@@ -58,7 +58,8 @@ def nested(name):
 
 base = {"re": re, "Request": object}
 exec(grab("_clean_str", "_hint_trim", "LANG_NAMES", "_DEAD_END", "_is_dead_end", "_hint_pick",
-          "_TR_CACHE", "_TR_CACHE_MAX", "_tr_prompt", "translate_line"), base)
+          "_TR_CACHE", "_TR_CACHE_MAX", "_tr_head", "_TR_QUOTE_RULE", "_tr_prompt", "_tr_lines_prompt",
+          "_clean_keep_nl", "_tr_cache_put", "_translate_lines", "translate_line"), base)
 
 # ════════════════════════════════════════════════════════════
 # send_hints 를 실제로 돌릴 무대

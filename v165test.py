@@ -47,7 +47,8 @@ ns = {"re": re, "Request": object}   # Request 는 꼬리표(타입 힌트)로�
 exec(grab("_clean_str", "_hint_trim", "LANG_NAMES",
           "IDC_GRADE_PTS", "IDC_NA_OK", "IDC_SCORE_VER",
           "_idc_grade_of", "_idc_total", "_hint_pick",
-          "_TR_CACHE", "_TR_CACHE_MAX", "_tr_prompt", "translate_line"), ns)
+          "_TR_CACHE", "_TR_CACHE_MAX", "_tr_head", "_TR_QUOTE_RULE", "_tr_prompt", "_tr_lines_prompt",
+          "_clean_keep_nl", "_tr_cache_put", "_translate_lines", "translate_line"), ns)
 
 # ════════════════════════════════════════════════════════════
 print("\n── ① 점수 환산")

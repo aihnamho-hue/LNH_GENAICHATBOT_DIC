@@ -826,6 +826,16 @@ for f in FILES:
     a, b = md5(f"{ROOT}/{f}"), md5(f"{ROOT}/깃헙에 올릴 파일/{f}")
     ok("배포", f"{f} 동기화", a is not None and a == b, f"{a} / {b}")
 _pub = f"{ROOT}/깃헙에 올릴 파일"
+# ★ v169 — 노토 이모지(한 장)·로드아이콘도 함께 올라가야 한다
+for _d in ("static/emoji", "static/lordicon"):
+    _src = sorted(os.listdir(f"{ROOT}/{_d}")) if os.path.isdir(f"{ROOT}/{_d}") else []
+    _same = [f for f in _src if md5(f"{ROOT}/{_d}/{f}") == md5(f"{_pub}/{_d}/{f}")]
+    ok("배포", f"{_d} 동기화 ({len(_same)}/{len(_src)})", bool(_src) and len(_same) == len(_src),
+       ", ".join(sorted(set(_src) - set(_same)))[:120])
+# 깃허브 웹 올리기는 한 번에 100개까지 — static 과 나머지를 나눠 올릴 때 각각 100개를 넘지 않아야 한다
+_all = [os.path.join(dp, f) for dp, dn, fn in os.walk(_pub) for f in fn]
+_st = [x for x in _all if os.sep + "static" + os.sep in x]
+ok("배포", f"올리기 한 번에 100개 아래 (static {len(_st)} · 나머지 {len(_all) - len(_st)})", len(_st) <= 100 and len(_all) - len(_st) <= 100)
 # 배포 폴더가 없어도 검사가 죽지 않게 — 여기서 죽으면 뒤가 통째로 미검증이 된다
 gz = os.path.getsize(f"{_pub}/app.html.gz") if os.path.isfile(f"{_pub}/app.html.gz") else 0
 raw = os.path.getsize(f"{ROOT}/app.html")

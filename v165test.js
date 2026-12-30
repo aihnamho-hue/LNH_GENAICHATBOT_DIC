@@ -34,15 +34,15 @@ setTimeout(async () => {
   if (err) { console.log("\n💥 화면이 죽었다"); process.exit(1); }
   w.eval("window.__tts = []; ttsPlay = function (x) { window.__tts.push(x); return Promise.resolve(); };");
 
-  /* ★ v166 — 번역은 표현 안의 작은 줄(.scf-tr)에서 **아래 칸(.scf-trbox)** 으로 옮겼다.
-     번역 칸 검사는 v166test.js 가 맡고, 여기서는 「하나만 · 한국어만 들려준다」를 지킨다. */
-  console.log("── ① 도움 패널 — 하나 (번역 칸 → v166test.js)");
+  /* ★ v170 — 번역은 다시 **같은 칸의 아랫줄(.sc-tr)** 이다(v165 한 칸 → v166 두 칸 → v170 한 칸, 저자 결정).
+     번역이 채워지는 과정은 v166test.js 가 맡고, 여기서는 「하나만 · 한국어만 들려준다」를 지킨다. */
+  console.log("── ① 도움 패널 — 하나 (번역 줄 → v166test.js)");
   w.eval('uiLang = "en"');
   w.eval('renderScaffoldItems(["네, 좋아요. 몇 시에 만날까요?", "둘째 표현"], "", ["Yes, good. What time shall we meet?", "second"], "en")');
   let chips = D.querySelectorAll("#scfList .scf-chip");
   ok("서버가 둘을 보내도 하나만 보인다", chips.length === 1, chips.length);
-  ok("위 칸은 한국어 표현", chips[0] && chips[0].textContent === "💬 네, 좋아요. 몇 시에 만날까요?", chips[0] && chips[0].textContent);
-  ok("번역은 표현 칸 안에 끼우지 않는다(v166)", chips[0] && !chips[0].querySelector(".scf-tr"));
+  ok("윗줄은 한국어 표현", chips[0] && chips[0].querySelector(".sc-ko").textContent === "네, 좋아요. 몇 시에 만날까요?", chips[0] && chips[0].textContent);
+  ok("번역은 같은 칸의 아랫줄(v170)", chips[0] && chips[0].querySelector(".sc-tr").textContent === "Yes, good. What time shall we meet?" && D.querySelectorAll("#scfList > *").length === 1);
   tap(chips[0]);
   ok("누르면 한국어만 들려준다", w.__tts.length === 1 && w.__tts[0] === "네, 좋아요. 몇 시에 만날까요?", JSON.stringify(w.__tts));
   ok("패널이 펴진다", !D.getElementById("scfPanel").classList.contains("hidden"));
@@ -53,12 +53,12 @@ setTimeout(async () => {
   ok("영상통화 카드를 눌러도 한국어만", w.__tts[0] === "네, 좋아요. 몇 시에 만날까요?", JSON.stringify(w.__tts));
 
   w.eval('uiLang = "ko"; renderScaffoldItems(["그럼 같이 가요. 어디서 볼까요?"], "", [])');
-  ok("한국어 화면이면 번역 칸이 없다", D.querySelectorAll("#scfList .scf-chip").length === 1 && !D.querySelector("#scfList .scf-trbox"));
+  ok("한국어 화면이면 번역 줄이 없다", D.querySelectorAll("#scfList .scf-chip").length === 1 && !D.querySelector("#scfList .sc-tr"));
 
   w.eval('uiLang = "en"; renderScaffoldItems(["", "두 번째만 있음"], "", ["", "only second"], "en")');
   chips = D.querySelectorAll("#scfList .scf-chip");
-  const tb0 = D.querySelector("#scfList .scf-trbox");
-  ok("빈 칸을 거른 뒤에도 표현과 번역의 짝이 맞는다", chips.length === 1 && tb0 && tb0.textContent === "🌐 only second",
+  const tb0 = D.querySelector("#scfList .sc-tr");
+  ok("빈 칸을 거른 뒤에도 표현과 번역의 짝이 맞는다", chips.length === 1 && tb0 && tb0.textContent === "only second",
      tb0 && tb0.textContent);
   w.eval('uiLang = "ko"');
 

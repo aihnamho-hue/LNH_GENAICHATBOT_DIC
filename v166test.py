@@ -57,7 +57,10 @@ def nested(name):
 
 
 base = {"re": re, "Request": object}
-exec(grab("_clean_str", "_hint_trim", "LANG_NAMES", "_DEAD_END", "_is_dead_end", "_hint_pick",
+exec(grab("_clean_str", "_clamp_int", "_hint_trim", "LANG_NAMES", "_DEAD_END", "_is_dead_end", "_hint_pick",
+          # v170 — 굳은 표현 · 제안의 탈 찾기 · 연습 표현 고르기
+          "IDIOM_RULE", "_IDIOM_END", "_IDIOM_FIX", "_FORMULA", "_fix_idiom", "_ONE_WORD", "_last_sent", "_is_formula",
+          "_speech_level", "_ASK_BACK", "_HELLO", "_ASK_QID", "_hint_flaw", "_best_practiced", "_HINT_PAUSE",
           "_TR_CACHE", "_TR_CACHE_MAX", "_tr_head", "_TR_QUOTE_RULE", "_tr_prompt", "_tr_lines_prompt",
           "_clean_keep_nl", "_tr_cache_put", "_translate_lines", "translate_line"), base)
 
@@ -91,10 +94,11 @@ ns.update({
     "rp_plan": None, "rp_progress": {"done": set()},
     "convo": [{"role": "user", "text": "Fuck you."},
               {"role": "ai", "text": "헐! 진짜? 왜? 무슨 일 있어?"}],
-    "user_name": "남호", "rp_style": "banmal",
+    "user_name": "남호", "want_level": "banmal",   # v170 — 말투는 한 곳(want_level)에서 정한다
     "LV_KO": {"banmal": "반말을 쓴다", "polite": "해요체를 쓴다", "formal": "합쇼체를 쓴다"},
     "_speech_of": lambda d, p: "polite", "d": 50, "p": 50,
     "scaf_level": 0, "QUEST_LLM": [], "_fit_intervention": lambda: None, "FOCUS_EG": {},
+    "_fit_list": lambda: [], "_lost_signs": lambda t: False, "_hard_words": lambda t: False,   # v170
     "LV_CAP": "중급(3급 이하)",
     "IDC_TRAINABLE": [{"key": "turn", "name": "차례 관리", "sub": "되묻기"}],
     "IDC_LEVEL_MODEL": 3, "IDC_LEVEL_SOLO": 1,

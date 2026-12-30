@@ -1,10 +1,12 @@
-// v166test.js — 화면 쪽: 도움 칸 두 개(추천 발화 + 그 번역) · 다시 누르면 새 추천 발화
+// v166test.js — 화면 쪽: 도움 칸(추천 발화 + 그 번역) · 다시 누르면 새 추천 발화
 //
-// ★ 지킬 것 (저자: 「추천 발화 두 칸 중 아래 칸에 추천 발화 1의 번역. 도움 칸을 다시 누르면 새 추천 발화」)
-//   ① 위 칸 = 추천 발화(한국어, 누르면 한국어만 들려줌) · 아래 칸 = 학습자 화면 언어 번역(누르는 칸 아님)
-//   ② 한국어 화면이면 아래 칸이 없다. 서버에도 묻지 않는다.
+// ★ 지킬 것 (저자: 「도움 칸을 다시 누르면 새 추천 발화」)
+//   ① ★ v170 — **한 칸**이다: 윗줄 = 추천 발화(굵은 한국어) · 아랫줄 = 학습자 화면 언어 번역(얇게).
+//      저자: 「예전 홈화면처럼 하나의 칸에 한국어 표현이 하나 그리고 그 아래에 얇은 폰트로 모국어 하나」
+//      (v166~v169 는 칸이 둘이었다.) 칸 어디를 눌러도 한국어만 들려준다.
+//   ② 한국어 화면이면 아랫줄이 없다. 서버에도 묻지 않는다.
 //   ③ 서버가 번역을 안 실었거나 다른 언어로 실었으면 화면이 /translate(who=learner)로 받아 채운다.
-//      같은 문장은 한 번만 묻는다. 못 받으면 아래 칸만 빠진다. 그사이 제안이 바뀌면 옛 번역을 씌우지 않는다.
+//      같은 문장은 한 번만 묻는다. 못 받으면 아랫줄만 빠진다. 그사이 제안이 바뀌면 옛 번역을 씌우지 않는다.
 //   ④ 펴 둔 채로 도움 단추를 다시 누르면 새 추천 발화를 요청한다(again + 지금 떠 있는 것 + 화면 언어).
 //      받는 동안 있던 것을 흐리게 둔다. 연타는 한 번만. 대화가 끝났으면 아무 일도 없다. 접기는 ×.
 //   ⑤ 대화 도중 화면 언어를 바꾸면 서버에 알리고, 펴 둔 번역 칸을 새 언어로 다시 받는다.
@@ -32,6 +34,9 @@ let bad = 0;
 const ok = (m, c, x) => { console.log((c ? "  ✅ " : "  ❌ ") + m + (c ? "" : "   " + (x === undefined ? "" : x))); if (!c) bad++; };
 const html = fs.readFileSync(SRC, "utf8");
 const list = () => Array.from(D.getElementById("scfList").children);
+const ko = (i = "scfList") => (D.querySelector("#" + i + " .sc-ko") || {}).textContent;      // 윗줄
+const tr = (i = "scfList") => D.querySelector("#" + i + " .sc-tr");                          // 아랫줄
+const trt = (i) => (tr(i) || {}).textContent;
 const KO = "그냥 좀 짜증 나서 그랬어. 그리고 호아랑은 오늘 뭐 해?";
 const EN = "I was just a bit annoyed. And what are you doing today, Hoarang?";
 
@@ -53,75 +58,66 @@ setTimeout(async () => {
   w.eval("window.__tts = []; ttsPlay = function (x) { window.__tts.push(x); return Promise.resolve(); };");
   w.fetch = fakeFetch;
 
-  console.log("── ① 두 칸 — 위는 추천 발화, 아래는 그 번역");
+  console.log("── ① 한 칸 — 굵은 한국어, 바로 아래 얇은 번역");
   w.eval('uiLang = "en"');
   w.eval(`renderScaffoldItems([${JSON.stringify(KO)}], "", [${JSON.stringify(EN)}], "en")`);
   let L = list();
-  ok("칸이 두 개", L.length === 2, L.length);
-  ok("위 칸은 추천 발화(한국어)", L[0] && L[0].tagName === "BUTTON" && L[0].classList.contains("scf-chip") && L[0].textContent === "💬 " + KO,
-     L[0] && L[0].textContent);
-  ok("아래 칸은 그 번역", L[1] && L[1].classList.contains("scf-trbox") && L[1].textContent === "🌐 " + EN, L[1] && L[1].textContent);
-  ok("번역 칸은 누르는 칸이 아니다(button 아님)", L[1] && L[1].tagName === "DIV");
+  ok("칸은 하나", L.length === 1 && L[0].tagName === "BUTTON" && L[0].classList.contains("scf-chip"), L.length);
+  ok("윗줄은 추천 발화(한국어), 아랫줄은 그 번역", ko() === KO && trt() === EN, L[0] && L[0].textContent);
+  const cssOf = sel => (html.match(new RegExp("\\n\\s*" + sel.replace(".", "\\.") + " \\{([^}]*)\\}")) || [])[1] || "";
+  ok("한국어는 굵게, 번역은 얇게", /font-weight: 700/.test(cssOf(".sc-ko")) && /font-weight: 400/.test(cssOf(".sc-tr")) && tr().compareDocumentPosition(D.querySelector("#scfList .sc-ko")) === 2);
+  ok("점선 칸도 🌐 도 없다(예전의 둘째 칸)", !/scf-trbox|hvs-tr/.test(html.replace(/\/\*[\s\S]*?\*\//g, "")) && !/🌐/u.test(L[0].textContent));
   ok("서버가 실어 보낸 번역을 썼다 — 따로 묻지 않았다", calls.length === 0, calls.length);
   tap(L[0]);
-  ok("위 칸을 누르면 한국어만 들려준다", w.__tts.length === 1 && w.__tts[0] === KO, JSON.stringify(w.__tts));
-  w.__tts.length = 0; tap(L[1]);
-  ok("아래 칸을 눌러도 아무 소리도 안 난다", w.__tts.length === 0);
+  ok("칸을 누르면 한국어만 들려준다", w.__tts.length === 1 && w.__tts[0] === KO, JSON.stringify(w.__tts));
+  w.__tts.length = 0; tap(tr());
+  ok("번역 줄을 눌러도 한국어를 들려준다(칸 전체가 단추)", w.__tts.length === 1 && w.__tts[0] === KO, JSON.stringify(w.__tts));
   ok("패널이 펴진다", !D.getElementById("scfPanel").classList.contains("hidden"));
-  const hv = Array.from(D.getElementById("hvsList").children);
-  ok("영상통화 카드도 두 칸(표현 + 번역)", hv.length === 2 && hv[0].tagName === "BUTTON" && hv[1].classList.contains("hvs-tr")
-     && hv[1].textContent === "🌐 " + EN, hv.map(x => x.className + ":" + x.textContent).join(" / "));
+  ok("폰·영상통화 카드도 똑같은 한 칸", D.getElementById("hvsList").children.length === 1 && ko("hvsList") === KO && trt("hvsList") === EN, D.getElementById("hvsList").innerHTML.slice(0, 200));
 
-  console.log("\n── ② 한국어 화면이면 아래 칸이 없다");
+  console.log("\n── ② 한국어 화면이면 아랫줄이 없다");
   calls = [];
   w.eval(`uiLang = "ko"; renderScaffoldItems([${JSON.stringify(KO)}], "", [], "")`);
-  L = list();
-  ok("칸 하나(추천 발화만)", L.length === 1 && L[0].classList.contains("scf-chip"), L.length);
+  ok("한국어 표현만", list().length === 1 && ko() === KO && !tr());
   ok("서버에 번역을 묻지 않는다", calls.length === 0, calls.length);
   w.eval(`renderScaffoldItems([${JSON.stringify(KO)}], "", [${JSON.stringify(EN)}], "en")`);
-  ok("서버가 영어 번역을 실어 와도 한국어 화면이면 안 보인다", list().length === 1, list().length);
+  ok("서버가 영어 번역을 실어 와도 한국어 화면이면 안 보인다", !tr());
 
   console.log("\n── ③ 번역이 비었거나 다른 언어면 화면이 받아 채운다");
   const KO2 = "그럼 나도 같이 가도 돼? 몇 시에 만나?", EN2 = "Then can I come too? What time are we meeting?";
   calls = []; answers["en|" + KO2] = EN2;
   w.eval(`uiLang = "en"; renderScaffoldItems([${JSON.stringify(KO2)}], "", [], "")`);
-  L = list();
-  ok("받는 동안 아래 칸은 「…」", L.length === 2 && L[1].classList.contains("loading") && L[1].textContent === "🌐 …", L[1] && L[1].textContent);
+  ok("받는 동안 아랫줄은 「…」", tr() && tr().classList.contains("loading") && trt() === "…", trt());
   await wait(20);
-  ok("받으면 번역이 들어간다 (v165는 여기서 비어 있었다)", L[1].textContent === "🌐 " + EN2 && !L[1].classList.contains("loading"), L[1].textContent);
+  ok("받으면 번역이 들어간다 (v165는 여기서 비어 있었다)", trt() === EN2 && !tr().classList.contains("loading"), trt());
   ok("학습자가 할 말이라고 알려서 묻는다(who=learner)", calls.length === 1 && calls[0].who === "learner" && calls[0].lang === "en" && calls[0].text === KO2,
      JSON.stringify(calls));
   ok("영상통화 카드와 동시에 불러도 한 번만 물었다", calls.length === 1, calls.length);
-  const hv2 = Array.from(D.getElementById("hvsList").children);
-  ok("영상통화 카드에도 같은 번역", hv2[1] && hv2[1].textContent === "🌐 " + EN2, hv2[1] && hv2[1].textContent);
+  ok("영상통화 카드에도 같은 번역", trt("hvsList") === EN2, trt("hvsList"));
 
   w.eval(`renderScaffoldItems([${JSON.stringify(KO2)}], "", [], "")`);
-  ok("같은 문장은 다시 묻지 않는다(바로 보인다)", calls.length === 1 && list()[1].textContent === "🌐 " + EN2, calls.length);
+  ok("같은 문장은 다시 묻지 않는다(바로 보인다)", calls.length === 1 && trt() === EN2, calls.length);
   w.eval(`renderScaffoldItems([${JSON.stringify(KO)}], "", [], "")`);
-  ok("서버가 실어 보냈던 번역도 기억해 둔다(①의 문장)", calls.length === 1 && list()[1].textContent === "🌐 " + EN, calls.length);
+  ok("서버가 실어 보냈던 번역도 기억해 둔다(①의 문장)", calls.length === 1 && trt() === EN, calls.length);
 
   calls = []; answers["en|좋아요. 같이 가요!"] = "Sounds good. Let's go together!";
   w.eval('renderScaffoldItems(["좋아요. 같이 가요!"], "", ["好的，一起去吧！"], "zh")');
-  L = list();
-  ok("서버 번역이 중국어인데 화면이 영어면 중국어를 버린다", L[1].textContent === "🌐 …", L[1].textContent);
+  ok("서버 번역이 중국어인데 화면이 영어면 중국어를 버린다", trt() === "…", trt());
   await wait(20);
-  ok("→ 영어로 받아 채운다", calls.length === 1 && calls[0].lang === "en" && list()[1].textContent === "🌐 Sounds good. Let's go together!",
-     list()[1].textContent + " / " + JSON.stringify(calls));
+  ok("→ 영어로 받아 채운다", calls.length === 1 && calls[0].lang === "en" && trt() === "Sounds good. Let's go together!", trt() + " / " + JSON.stringify(calls));
 
   calls = [];
   w.eval('renderScaffoldItems(["번역이 안 되는 말"], "", [], "")');
   await wait(20);
-  L = list();
-  ok("번역을 못 받으면 아래 칸만 빠진다(위 칸은 그대로)", L.length === 1 && L[0].textContent === "💬 번역이 안 되는 말", L.map(x => x.textContent).join(" / "));
+  ok("번역을 못 받으면 아랫줄만 빠진다(한국어는 그대로)", list().length === 1 && ko() === "번역이 안 되는 말" && !tr(), list().map(x => x.textContent).join(" / "));
 
   // 기다리는 사이 다른 제안으로 바뀌면 옛 번역을 씌우지 않는다
   calls = []; hold = []; const gate = hold; answers["en|느린 문장"] = "Slow sentence";
   w.eval('renderScaffoldItems(["느린 문장"], "", [], "")');
-  const oldBox = list()[1];
+  const oldBox = tr();
   w.eval(`renderScaffoldItems([${JSON.stringify(KO)}], "", [], "")`);
   gate.forEach(f => f()); await wait(20);
-  ok("그사이 바뀌었으면 옛 번역이 새 칸에 들어가지 않는다", list()[0].textContent === "💬 " + KO && list()[1].textContent === "🌐 " + EN
-     && !oldBox.isConnected, list().map(x => x.textContent).join(" / "));
+  ok("그사이 바뀌었으면 옛 번역이 새 칸에 들어가지 않는다", ko() === KO && trt() === EN && !oldBox.isConnected, list().map(x => x.textContent).join(" / "));
 
   console.log("\n── ④ 펴 둔 채로 다시 누르면 새 추천 발화");
   const sent = [];
@@ -135,12 +131,11 @@ setTimeout(async () => {
   ok("지금 떠 있는 것을 함께 보낸다(서버가 피하게)", req[0] && req[0].shown === KO, req[0] && req[0].shown);
   ok("지금 화면 언어를 함께 보낸다", req[0] && req[0].lang === "en");
   ok("패널은 접히지 않는다(예전엔 접혔다)", !D.getElementById("scfPanel").classList.contains("hidden"));
-  ok("받는 동안 있던 것을 흐리게 남겨 둔다", D.getElementById("scfList").classList.contains("scf-busy") && list().length === 2);
+  ok("받는 동안 있던 것을 흐리게 남겨 둔다", D.getElementById("scfList").classList.contains("scf-busy") && ko() === KO && trt() === EN);
   tap(btn);
   ok("받는 중에 또 눌러도 요청은 한 번", sent.filter(m => m.type === "hint_request").length === 1, sent.length);
   w.eval('renderScaffoldItems(["새 제안이에요. 호아랑은 주말에 뭐 했어?"], "", ["This is new. What did you do on the weekend?"], "en")');
-  ok("새것이 오면 갈아 끼우고 흐림을 걷는다", list()[0].textContent === "💬 새 제안이에요. 호아랑은 주말에 뭐 했어?"
-     && list()[1].textContent === "🌐 This is new. What did you do on the weekend?"
+  ok("새것이 오면 갈아 끼우고 흐림을 걷는다", ko() === "새 제안이에요. 호아랑은 주말에 뭐 했어?" && trt() === "This is new. What did you do on the weekend?"
      && !D.getElementById("scfList").classList.contains("scf-busy"));
   tap(btn);
   const req2 = sent.filter(m => m.type === "hint_request");
@@ -168,7 +163,7 @@ setTimeout(async () => {
   w.eval("isConnected = false");
   tap(btn);
   ok("대화가 끝났으면 다시 눌러도 아무 일도 없다(흐려지지도 않는다)", sent.length === 0 && !D.getElementById("scfList").classList.contains("scf-busy")
-     && list().length === 2);
+     && ko() === KO && trt() === EN);
   w.eval("isConnected = true");
 
   console.log("\n── ⑤ 대화 도중 화면 언어를 바꾸면");
@@ -176,13 +171,11 @@ setTimeout(async () => {
   w.eval('uiLang = "vi"; applyLang();');
   ok("서버에 새 언어를 알린다(ui_lang)", sent.some(m => m.type === "ui_lang" && m.lang === "vi"), JSON.stringify(sent));
   await wait(20);
-  L = list();
-  ok("펴 둔 번역 칸을 새 언어로 다시 받는다", L.length === 2 && L[1].textContent === "🌐 Mình chỉ hơi bực thôi. Còn Hoarang hôm nay làm gì?"
-     && calls.length === 1 && calls[0].lang === "vi", L[1] && L[1].textContent);
-  ok("위 칸(한국어)은 그대로", L[0].textContent === "💬 " + KO);
+  ok("펴 둔 번역 줄을 새 언어로 다시 받는다", trt() === "Mình chỉ hơi bực thôi. Còn Hoarang hôm nay làm gì?" && calls.length === 1 && calls[0].lang === "vi", trt());
+  ok("윗줄(한국어)은 그대로", list().length === 1 && ko() === KO);
   sent.length = 0;
   w.eval('uiLang = "ko"; applyLang();');
-  ok("한국어로 바꾸면 아래 칸이 사라진다", list().length === 1 && sent.some(m => m.type === "ui_lang" && m.lang === "ko"), list().length);
+  ok("한국어로 바꾸면 아랫줄이 사라진다", !tr() && ko() === KO && sent.some(m => m.type === "ui_lang" && m.lang === "ko"), list().length);
   w.eval('uiLang = "en"; applyLang();');
   await wait(20);
 

@@ -50,7 +50,7 @@ setTimeout(() => {
        (w.eval("resGo(0)"), d.getElementById("resNextBtn").classList.contains("wide")));
     ok("가운데 쪽에선 두 칸으로 나뉜다",
        (w.eval("resGo(1)"), !d.getElementById("resNextBtn").classList.contains("wide")));
-    ok("이전·다음이 한 줄 두 칸", /\.res-actions \{[^}]*grid-template-columns: 1fr 1fr/.test(html));
+    ok("이전·다음이 한 줄 두 칸", /\.res-actions \{[^}]*grid-template-columns: (?:1fr 1fr|repeat\(2, minmax\(0, 1fr\)\))/.test(html));
 
     console.log("── 늦게 온 결과도 채워 넣는가 ──");
     ok("도착이 늦어도 다시 그린다", /기다리다 지쳐 먼저 화면을 띄운 뒤에 결과가 왔다면/.test(html));

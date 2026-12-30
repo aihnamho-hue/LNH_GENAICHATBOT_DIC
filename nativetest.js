@@ -48,7 +48,7 @@ ok("IDC_LES 의 모든 요소에 번역이 있다 (" + lesKeys.length + "개)",
 
 console.log("\n── ③ 학습 대화문이 주제 대화와 같은 꼴 ───────────");
 
-const idlS = (html.match(/function idlScript\(lit\)[\s\S]*?\n    \}\n/) || [""])[0];
+const idlS = (html.match(/function idlScript\(lit[^)]*\)[\s\S]*?\n    \}\n/) || [""])[0];   // v170 — 보일 줄(win)을 함께 받는다
 ok("주제 대화와 같은 클래스를 쓴다",
    /"sc-line/.test(idlS) && /sc-who/.test(idlS) && /sc-text/.test(idlS));
 ok("줄마다 모국어 자리가 있다", /sc-native/.test(idlS) && /l\.native/.test(idlS));
@@ -93,7 +93,7 @@ function tableLangs(name) {
   const seg = html.slice(start, end);
   return new Set([...seg.matchAll(/[\{\s,]([a-z]{2}):\s*[\"\{\[]/g)].map(x => x[1]));
 }
-["IDC_TXT", "VP_TXT", "STT_MSG", "NZ_NOW", "HOME_IDC", "MK_MSG"].forEach(name => {
+["IDC_TXT", "VP_TXT", "STT_MSG", "NZ_NOW", "NZ_STYLE", "HOME_IDC", "MK_MSG"].forEach(name => {
   const got = tableLangs(name);
   if (!got) { ok(name + " 표가 있다", false); return; }
   const miss = codes.filter(c => !got.has(c));

@@ -42,7 +42,7 @@ ok("지난 대화에 learn 을 함께 적는다",
 console.log("\n── ③ 복습 카드가 대화 앞에 온다 ────────────────");
 ok("펼칠 때 앞에 끼운다", /body\.insertBefore\(card, body\.firstChild\)/.test(html),
    "대화 글부터 나오면 그대로 다시 읽고 만다");
-ok("두 번 만들지 않는다", /!body\.querySelector\("\.hlrn"\)/.test(html));
+ok("두 번 만들지 않는다", /if \(body && !body\.dataset\.done\)/.test(html));   // v170 — 대화 글도 함께 한 번만 꾸민다
 ok("결과 화면과 같은 꼴을 쓴다", /row\.className = "idc-row"/.test(html.split("function buildLearnCard")[1] || ""),
    "두 곳이 다르게 생기면 학습자가 두 번 배워야 한다");
 {

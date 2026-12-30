@@ -149,8 +149,10 @@ ok("기록에는 실제 동의한 버전이 남는다", /ver: this\.ver/.test(ht
 
 ok("폰에서 대화 화면이 한 화면에 든다",
    /body\[data-screen="chat"\] \{ height: 100vh; height: 100dvh/.test(html));
-ok("채팅 안쪽 스크롤은 그대로", /body\[data-screen="chat"\] \.chat-panel \{ min-height: 0/.test(html));
-ok("시작·종료 단추는 붙박이", /\.character-panel \.main-controls \{ flex: 0 0 auto; margin-top: auto/.test(html),
+// ★ v170 — 폰의 대화 화면은 하나(.ham-view.one)다. 말풍선 목록이 그 가운데로 옮겨 와 거기서만 구른다
+ok("채팅 안쪽 스크롤은 그대로", /\.chat-log \{ flex: 1; overflow-y: auto/.test(html) && /\.as-chat \.hv-log-slot \{ display: flex; flex: 1 1 0; min-height: 0;/.test(html));
+// ★ v170 — 시작하기는 화면 맨 아래 줄, 끝내기는 대화 화면의 맨 아래 줄. 둘 다 구르는 칸 밖이라 늘 보인다
+ok("시작·종료 단추는 붙박이", /grid-template-rows: 44px auto minmax\(0, 1fr\) auto auto;/.test(html) && /\.character-panel \.main-controls \{ grid-row: 5; \}/.test(html) && /<div class="hv-foot" id="hvFoot">[\s\S]{0,700}id="hvEndBtn"/.test(html),
    "그것까지 스크롤해서 찾아야 하면 대화를 못 끝낸다");
 
 console.log("\n── ④ 실제로 눌러 본다 ──────────────────────────");
@@ -191,9 +193,9 @@ setTimeout(() => {
 
   const opts = [...d.querySelectorAll("#fgList .fg-opt")];
   ok(`고를 것이 여섯 (${opts.length})`, opts.length === 6);
-  ok("쉬운 이름과 학술 이름이 함께",
+  ok("쉬운 이름만 — 논문 용어는 학습자 화면에 내보내지 않는다(v170)",
      /막혔을 때|되살리기/.test(opts.map((o) => o.textContent).join(" "))
-     && /의사소통 단절 수정/.test(opts.map((o) => o.textContent).join(" ")),
+     && !/단절 수정|대화이동|화제 관리|차례 관리|의사소통 전략|상호작용/.test(opts.map((o) => o.textContent).join(" ")),
      opts.map((o) => o.textContent.replace(/\s+/g, " ")).join(" | ").slice(0, 90));
 
   opts[0].click();

@@ -45,6 +45,8 @@ ok("지난 대화 TXT 살아 있다",
    !/#histExportBtn[^{]*\{[^}]*display:\s*none/.test(html)
    && /id="histExportBtn"/.test(html));
 ok("홈 영상 줌 완화(좌우 안 자름)", /좌우를 자르지 않는다/.test(html) && !/object-position: 50% 18%/.test(html));
-ok("카드·버튼 축소", /width: 46px; height: 46px;/.test(html) && /padding: 10px 18px; gap: 12px;/.test(html));
+// ★ v170 — 카드를 흰 바탕으로 새로 그렸다. 값을 외우지 말고 성질을 잰다: 위아래 여백이 12px 을 안 넘는가
+const _hc = (html.match(/\.home-card \{ width:[^}]*padding: (\d+)px/) || [])[1];
+ok("카드·버튼 축소 (카드 위아래 " + _hc + "px)", /width: 46px; height: 46px;/.test(html) && +_hc > 0 && +_hc <= 12);
 console.log(fail? `\n💥 실패 ${fail}건` : "\n🎉 모두 통과");
 process.exit(fail?1:0);

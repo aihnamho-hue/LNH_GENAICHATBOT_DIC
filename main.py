@@ -9,6 +9,10 @@ import hashlib
 import sys             # v164 — Live 연결 감싸개에서 예외를 넘길 때 쓴다
 import contextlib      # v164 — 같은 곳
 from html import escape as html_escape   # v152 — 동의서 쪽에 값을 안전하게 끼운다
+import mimetypes       # v170 — 정적 그림의 종류
+import array           # v170 — 다시 듣기: 소리가 비었는지 본다
+import difflib         # v170 — 다시 듣기: 두 번 들은 글이 같은지 본다
+import unicodedata     # v170 — 다시 듣기: 어느 나라 글자인지 본다
 import shutil          # ★ v115 — 55행에서 쓰면서 import 가 없었다. 아래 각주 참조.
 from pathlib import Path
 from dotenv import load_dotenv
@@ -26,7 +30,7 @@ load_dotenv()
 
 # 배포 확인용 버전 — 화면 좌측 상태줄과 서버 로그에 표시됨 (버전 올릴 때 날짜도 갱신!)
 # ※ 변경 이력은 개발일지_CHANGELOG.md에 버전·날짜별로 기록할 것 (박사 논문 개발 기록용)
-APP_VERSION = "v169"
+APP_VERSION = "v170"
 APP_DATE = "2026-08-17"
 
 app = FastAPI()
@@ -120,7 +124,22 @@ print(f"[서버] 호아랑 서버 시작 — 버전 {APP_VERSION}")
 
 # 햄스터 이미지 등 정적 파일 서빙
 os.makedirs("static", exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+mimetypes.add_type("image/webp", ".webp")    # ★ v170 — 서버에 따라 webp 를 「모르는 파일」로 내보낸다(이모지·문양 그림)
+
+
+class _Static(StaticFiles):
+    """★ v170 — 첫 화면 영상을 원래 화질로 되돌리며 한 편이 0.2MB 에서 3~4MB 가 됐다.
+    한 번 받은 영상은 기기에 한 달 남겨 다시 받지 않게 한다. 영상 주소에는 모두 ?v= 가 붙어 있어,
+    파일을 바꾸면서 그 번호를 올리면 바로 새것을 받는다."""
+
+    def file_response(self, full_path, *args, **kwargs):
+        resp = super().file_response(full_path, *args, **kwargs)
+        if str(full_path).endswith(".mp4"):
+            resp.headers["Cache-Control"] = "public, max-age=2592000"
+        return resp
+
+
+app.mount("/static", _Static(directory="static"), name="static")
 
 if not os.environ.get("GEMINI_API_KEY"):
     raise ValueError("GEMINI_API_KEY 환경변수가 설정되지 않았습니다. .env 파일 또는 호스팅 환경변수를 확인하세요.")
@@ -454,14 +473,24 @@ LV_RANGE = f"1~{MAX_LEVEL}급"
 #   초급은 90분위에 한 어절을 얹어 7, 한 턴은 그 두 배 남짓인 15로 둔다.
 LV_W_SENT = 7 if MAX_LEVEL <= 2 else 10      # 한 문장 최대 어절
 LV_W_TURN = 15 if MAX_LEVEL <= 2 else 25     # 한 턴 전체 최대 어절
-LV_TURN = f"한 문장 {LV_W_SENT}어절·한 턴 {LV_W_TURN}어절 안"
-TURN_LEN_RULE = f"""[한 턴 길이] — 음성 대화다. 재는 자는 **문장 수가 아니라 어절 수**다.
+# ★★ v170 — 저자가 못 박은 값: **호아랑의 발화는 한 번에 최대 4문장.**
+#   v162는 「문장 수로 재면 긴 문장이 통과한다」며 어절로만 재고 문장은 「셋까지 쓸 수 있다」고
+#   풀어 두었다. 허락으로 읽히는 말이라 상한 노릇을 못 했다.
+#   이제 **둘 다** 지킨다 — 문장 수(최대 4)와 어절 수(긴 문장 막기).
+#   등급과 상관없는 값이다. 넘으면 _turn_len_watch 가 세어 다음 차례부터 줄이게 한다.
+LV_N_SENT = 4
+LV_TURN = f"최대 {LV_N_SENT}문장, 한 문장 {LV_W_SENT}어절·한 턴 {LV_W_TURN}어절 안"
+TURN_LEN_RULE = f"""[한 턴 길이] — 음성 대화다. **문장 수와 어절 수를 둘 다** 지킨다.
+- ★★ 한 번에 하는 말은 **최대 {LV_N_SENT}문장**이다. 다섯째 문장은 어떤 때에도 하지 마라.
+  설명이 남았어도 거기서 멈추고 차례를 넘겨라. 남은 말은 학습자가 물으면 그때 한다.
 - 한 문장은 **{LV_W_SENT}어절까지.** 한 턴을 다 합쳐 **{LV_W_TURN}어절까지.**
-- 문장은 **셋까지** 쓸 수 있다. 네 경험이나 생각을 짧게 얹어도 좋다 —
+- 그 안에서 네 경험이나 생각을 짧게 얹어도 좋다 —
   학습자가 그것을 붙잡고 더 물어볼 거리가 되기 때문이다.
   (○) "아 진짜? 나도 어제 김치찌개 먹었어. 뭐 먹었어?"   [2+4+2 = 8어절]
   (✕) "아 진짜, 나도 지난주에 친구랑 홍대에서 김치찌개 먹었는데 사람이 너무 많아서 한 시간이나 기다렸어."
       [한 문장 17어절 — 문장이 하나여도 이건 길다]
+  (✕) "아 진짜? 나도 먹었어. 홍대에서 먹었어. 맛있었어. 사람이 많았어. 너는 뭐 먹었어?"
+      [여섯 문장 — 하나하나는 짧아도 너무 많다. 둘은 빼라]
 - ★ 어절이 잘 안 세어지면 이렇게 재라 — **한 문장은 숨 한 번에.**
   쉼표로 두 마디를 이어 붙이는 순간 이미 길다. 마침표로 끊어라.
 - 물음은 **맨 끝에 하나만.** 학습자가 답할 자리를 남겨라.
@@ -539,6 +568,7 @@ SPOKEN_RULES = f"""
   · 대용어 — "그거", "거기", "그분" 같은 대명사 활용
   · 머리말·꼬리말 — {_CHUNK_TAIL}
 - 덩어리 표현(구어 관용 표현)을 {LV_BAND} 수준 안에서: "글쎄요", "그러게요", "아직요", "어떡해요", "잠시만요".
+- ★ 굳은 인사말은 말투가 해요체여도 꼴을 바꾸지 마라: "실례합니다"(✕ 실례해요), "처음 뵙겠습니다"(✕ 처음 뵙겠어요), "잘 부탁드립니다", "잘 먹겠습니다".
 - 문어체 접속어(그러나, 따라서, 및, ~하였다)와 딱딱한 설명조는 금지.
 - 단, 발음 변이 표기(줄임·경음화 표기)는 쓰지 말고 표준 표기로. 학습자의 말을 일부러 끊지도 마.
 """
@@ -1122,7 +1152,7 @@ def build_system_prompt(d: int, p: int, ui_lang: str = "", user_name: str = "",
 
 # ★★ 화계 — 아래 어떤 규칙보다 먼저다 ★★
 - **너는 {LV_KO[yours]}.**
-- 사용자는 {LV_SHORT[mine]}로 말하도록 화면에서 안내받고 있다.
+- 사용자는 {LV_SHORT[mine]}로 말하기로 정하고 들어왔다(어기면 화면에도 알림이 뜬다).
 - 처음부터 끝까지 하나만 쓴다. 중간에 바꾸지 마라.
 {"- ★ 합쇼체다. '-요'로 끝내지 마라. 「오셨어요?」가 아니라 「오셨습니까?」다." if yours == "formal" else ""}
 
@@ -1165,9 +1195,21 @@ def build_system_prompt(d: int, p: int, ui_lang: str = "", user_name: str = "",
 #   결제(Tier 1) 연결 후에는 gemini-2.5-flash 쿼터가 충분하므로 기본값으로 사용.
 # 사용 중 모델이 404(단종)가 되면 아래 후보 목록 → API 모델 목록 순으로 자동 전환.
 # Render 환경변수 ANALYSIS_MODEL로 언제든 고정 가능.
+# ★ v170 (2026-12-28 확인) — **2026-12-01부터 구글이 gemini-2.5-flash 로 온 요청을 gemini-3.5-flash-lite 로 돌린다.**
+#   이름을 안 바꿔도 돌고 값도 같다. 그러나 판정·총평·도움말을 만드는 모델은 그날부터 다른 모델이다.
+#   연구 자료는 날짜로 갈라 보아야 하므로, 구글이 「실제로 답한 모델」을 받아 적어 자료에 함께 남긴다(_model_seen).
 ANALYSIS_MODEL = os.environ.get("ANALYSIS_MODEL", "").strip() or "gemini-2.5-flash"
 _analysis_model = {"name": ANALYSIS_MODEL}   # 현재 실사용 모델 (404 시 자동 갱신)
-_MODEL_FALLBACKS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"]
+_MODEL_FALLBACKS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest"]
+_model_seen = {"judge": ""}                  # 구글이 답에 적어 준 모델 이름
+
+
+def _note_model(resp) -> None:
+    v = getattr(resp, "model_version", None)
+    if isinstance(v, str) and v:
+        _model_seen["judge"] = v[:60]
+
+
 _tried_models = set()
 _roleplay_plans = {}  # plan_id -> {"plan": dict, "style": str, "at": float}
 
@@ -1286,6 +1328,7 @@ async def _gen_json(prompt: str, timeout_s: float = 20.0, temperature: float = 0
             except (TypeError, AttributeError):
                 # 구버전 SDK 폴백 — JSON 모드 미지원이면 텍스트로 받고 관대 파싱
                 resp = await client.aio.models.generate_content(model=model_name, contents=prompt)
+        _note_model(resp)
         return _parse_json_loose(getattr(resp, "text", "") or "")
 
     # 모델이 단종(404)이면 후보로 갈아타며 최대 3개 모델까지 시도
@@ -1316,16 +1359,67 @@ def _clean_str(v, limit: int) -> str:
     return re.sub(r"\s+", " ", v).strip()[:limit]
 
 
+def _sentence_count(text: str) -> int:
+    """소리로 들리는 문장 수. 「아!」「네.」 같은 한두 글자 감탄·대답은 문장으로 세지 않는다."""
+    parts = re.split(r"[.?!…~。]+(?:\s+|$)|\n+", text or "")
+    return sum(1 for p in parts if len(re.sub(r"[^가-힣A-Za-z0-9]", "", p)) >= 3)
+
+
+# 호아랑의 말 길이 — /version 에서 밖에서도 보이게 센다 (v170)
+_len_dx = {"turns": 0, "over": 0, "max": 0, "last": ""}
+
+
+# ── ★ v170 — 굳은 표현은 말투를 바꿔도 꼴이 안 바뀐다 ───────────────────
+#   모범 대화에 「저기요, 실례해요.」가 나왔다. 그런 말은 없다. 「저기요, 실례합니다.」다.
+#   까닭은 우리 지시였다 — 「해요체: 반드시 '-아요/-어요'로 끝낸다」. 모델은 시킨 대로
+#   「실례합니다」를 「실례해요」로 바꿨고, 말투 손질(_fix_style)도 같은 쪽으로 밀었다.
+#   인사·부름처럼 **통째로 굳은 말**은 화계 규칙 밖에 둔다.
+#     ㄱ) 지시문(IDIOM_RULE)에 적는다 — 대화문·표현·도움말·호아랑의 말 모두.
+#     ㄴ) 말투 검사(_style_offenders)가 굳은 말을 「어긋난 줄」로 잡지 않는다.
+#     ㄷ) 그래도 새어 나온 꼴은 _fix_idiom 이 마지막에 바로잡는다.
+IDIOM_RULE = """[굳은 표현 — 말투 규칙보다 먼저다]
+- 인사·부름처럼 **통째로 굳은 말**은 끝을 바꾸지 않는다. 해요체로 말하는 사람도 이 꼴 그대로 쓴다.
+  실례합니다 · 실례지만 · 처음 뵙겠습니다 · 잘 부탁드립니다 · 잘 먹겠습니다 · 다녀오겠습니다
+  (✕) "저기요, 실례해요."   (○) "저기요, 실례합니다."
+  (✕) "처음 뵙겠어요."      (○) "처음 뵙겠습니다."
+- 반말 사이에서는 「실례합니다」를 쓰지 않는다. "저기, 잠깐만."처럼 부른다.
+- 끝만 바꿔 만든 말이 **한국 사람이 실제로 쓰는 말인지** 확인하라. 어색하면 쓰지 마라."""
+
+_IDIOM_END = r"(?=[\s.,!~…」』\"')]|$)"
+_IDIOM_FIX = [
+    (re.compile(r"실례해요" + _IDIOM_END), "실례합니다"),
+    (re.compile(r"실례하겠어요" + _IDIOM_END), "실례하겠습니다"),
+    (re.compile(r"실례했어요" + _IDIOM_END), "실례했습니다"),
+    (re.compile(r"실례해(?=\s*(?:[.,!~…]|$))"), "잠깐만"),          # 반말 사이의 부름
+    (re.compile(r"처음 ?(?:뵙|뵈|봬)겠어요" + _IDIOM_END), "처음 뵙겠습니다"),
+    (re.compile(r"(잘 ?먹|다녀오|잘 ?부탁드리)겠어요" + _IDIOM_END), r"\1겠습니다"),
+]
+# 이 꼴로 끝나는 문장은 해요체·합쇼체 어느 쪽이 써도 어긋난 것이 아니다.
+_FORMULA = re.compile(
+    r"(?:실례(?:합니다|했습니다|하겠습니다|지만)|처음 ?뵙겠습니다|잘 ?부탁드(?:립니다|리겠습니다)"
+    r"|잘 ?먹(?:겠습니다|었습니다)|다녀(?:오겠|왔)습니다|감사합니다|고맙습니다|죄송합니다|미안합니다"
+    r"|반갑습니다|오랜만입니다|축하(?:합니다|드립니다)|알겠습니다|안녕히 ?(?:계|가|주무)(?:세요|십시오)"
+    r"|어서 ?오(?:세요|십시오)|수고하(?:세요|십시오|셨습니다)|안녕하(?:세요|십니까)|여보세요)$")
+
+
+def _fix_idiom(text: str) -> str:
+    """끝만 갈아 끼워 없는 말이 된 굳은 표현을 바른 꼴로 되돌린다. 「저기요, 실례해요.」→「저기요, 실례합니다.」
+    묻는 말(「이런 질문은 실례예요?」)과 이어지는 말(「실례해도 돼요?」)은 건드리지 않는다."""
+    for pat, to in _IDIOM_FIX:
+        text = pat.sub(to, text or "")
+    return text or ""
+
+
 def _normalize_expr(e) -> dict | None:
     """표현 항목 정규화 — 신형 {"text","cue","follow"} / 구형 "문자열" 모두 수용.
     cue    = text 앞에 올 상대 발화 (비어 있으면 학습자가 먼저 말하는 자리)
     follow = text 뒤에 올 상대의 반응 (3항 연속체일 때만)"""
     if isinstance(e, dict):
-        text = _clean_str(e.get("text"), 60)
-        cue = _clean_str(e.get("cue"), 60)
+        text = _fix_idiom(_clean_str(e.get("text"), 60))          # ★ v170 — 굳은 표현 바로잡기
+        cue = _fix_idiom(_clean_str(e.get("cue"), 60))
     else:
-        text, cue = _clean_str(e, 60), ""
-    follow = _clean_str(e.get("follow"), 60) if isinstance(e, dict) else ""
+        text, cue = _fix_idiom(_clean_str(e, 60)), ""
+    follow = _fix_idiom(_clean_str(e.get("follow"), 60)) if isinstance(e, dict) else ""
     # 발화 연습은 한 차례의 주고받기를 익히는 자리다. '기능 단계'는 대화 전체의
     # 조직이라 한 문장 연습으로 기를 수 없다 — 태그로 붙으면 학습자에게 거짓말이 된다.
     idc = e.get("idc") if isinstance(e, dict) and e.get("idc") in EXPR_IDC_KEYS else ""
@@ -1344,7 +1438,7 @@ def _validate_script(raw, n_stages: int) -> list:
     for it in raw[:16]:
         if not isinstance(it, dict):
             continue
-        text = _clean_str(it.get("text"), 90)
+        text = _fix_idiom(_clean_str(it.get("text"), 90))         # ★ v170 — 굳은 표현 바로잡기
         if not text:
             continue
         who = "user" if str(it.get("speaker", "")).lower().startswith("u") else "ai"
@@ -1407,37 +1501,189 @@ def _partner_speech_of(d: int, p: int) -> str:
 
 LV_KO = {
     "formal": "합쇼체(하십시오체) — 반드시 '-습니다 / -습니까?'로 끝낸다",
-    "polite": "해요체 — 반드시 '-아요/-어요 / -아요?/-어요?'로 끝낸다",
+    # ★ v170 — 「반드시」만 적었더니 「실례합니다」가 「실례해요」가 됐다. 예외를 같은 자리에 적는다.
+    "polite": "해요체 — '-아요/-어요 / -아요?/-어요?'로 끝낸다(「실례합니다」「처음 뵙겠습니다」「감사합니다」 같은 굳은 인사말은 그 꼴 그대로)",
     "banmal": "해체(반말) — 반드시 '-아/-어 / -아?/-어?'로 끝낸다",
 }
 LV_SHORT = {"formal": "합쇼체", "polite": "해요체", "banmal": "해체(반말)"}
 
 
-def _speech_level(text: str) -> str:
-    """한 발화의 화계 — "formal" / "polite" / "banmal" / "" (판정 불가).
-    형태소 분석 없이 마지막 어절의 종결형만 본다. 종결어미만으로 충분히 갈린다."""
+def _last_sent(text: str) -> str:
+    """마지막 문장만, 끝의 문장부호를 떼고. ("네, 그럼요. 무슨 일이에요?" → "무슨 일이에요")"""
     t = (text or "").strip().rstrip("!?.…~♪ ")
-    if not t:
-        return ""
-    # 마지막 문장만 본다("네, 그럼요. 무슨 일이에요?" → "무슨 일이에요")
     for sep in (". ", "? ", "! ", "…"):
         if sep in t:
             t = t.split(sep)[-1].strip().rstrip("!?.…~ ")
+    return t
+
+
+def _is_formula(text: str) -> bool:
+    """마지막 문장이 굳은 인사말인가 — 해요체 화자가 써도 말투가 섞인 것이 아니다(v170)."""
+    return bool(_FORMULA.search(_last_sent(text)))
+
+
+def _speech_level(text: str) -> str:
+    """한 발화의 화계 — "formal" / "polite" / "banmal" / "" (판정 불가).
+    형태소 분석 없이 마지막 어절의 종결형만 본다. 종결어미만으로 충분히 갈린다."""
+    t = _last_sent(text)
     if not t or t in _ONE_WORD:
         return ""
     # 합쇼체를 먼저 본다 — 「합니다」는 「요」로 안 끝나지만 「하십시오」는 격식이다
-    for e in ("습니다", "ㅂ니다", "습니까", "ㅂ니까", "십시오", "ㅂ시다",
-              "니다", "니까"):
-        if t.endswith(e):
-            return "formal"
+    #   ★ v170 — 「-니다·-니까」는 앞 글자에 ㅂ 받침이 있을 때만 합쇼체다(합니다·갑니까).
+    #     「재미있으니까」「아니다」까지 합쇼체로 보면 반말 제안을 「존댓말이 섞였다」고 물린다.
+    if t.endswith("십시오"):
+        return "formal"
+    if len(t) >= 3 and t.endswith(("니다", "니까")) and "가" <= t[-3] <= "힣" and (ord(t[-3]) - 0xAC00) % 28 == 17:
+        return "formal"
     for e in ("요", "세요", "래요", "죠"):
         if t.endswith(e):
             return "polite"
     for e in ("야", "어", "아", "지", "니", "냐", "데", "래", "자", "군", "네",
-              "거든", "잖아", "구나", "든지", "든가", "니까"):
+              "거든", "잖아", "구나", "든지", "든가", "니까",
+              # ★ v170 — 줄어든 꼴도 반말이다(뭐 해? · 가 봐 · 도와줘 · 어서 와). 놓치고 있었다.
+              "해", "돼", "봐", "줘", "와", "써", "켜", "져", "셔", "쳐", "둬", "꿔"):
         if t.endswith(e):
             return "banmal"
+    # 「만날까 · 할게」 — 앞 글자에 ㄹ 받침이 있을 때만(가게·어제까 같은 낱말은 아니다)
+    if len(t) >= 2 and t[-1] in "까게" and "가" <= t[-2] <= "힣" and (ord(t[-2]) - 0xAC00) % 28 == 8:
+        return "banmal"
     return ""
+
+
+# ══ ★ v170 — 높임법 넛지: 학습자가 정한 말투를 어겼는가 ══════════════════
+#   저자: 「(말투 안내를) 위에다가 두면 너무 공간을 차지한다. 사용자가 이를 어겼을 시에
+#          호아랑이 옆에서 튀어나오는 넛지로 알려주는 걸로 합시다.」
+#
+#   받아쓴 글만 보고 가린다. 그래서 **확실한 것만** 잡는다 — 맞게 말한 사람을 나무라는 것이
+#   한 번 놓치는 것보다 나쁘다. 위의 _speech_level 은 모범 대화문처럼 온전한 문장을 보려고 만든 것이라
+#   학습자의 말에 그대로 쓰면 「한국어」「피자」「어머니」가 모두 반말이 된다. 그래서 따로 둔다.
+#     · 홑낱말 대답·부름·감탄·혼잣말은 말투 밖이다.
+#     · 맺지 않은 말(…했는데 · …해서 · …하고 · …니까)은 세지 않는다.
+#   규칙은 합쇼체·해요체·반말 **셋이 똑같다**(저자: 「이건 다른 높임법 체계에서도 동일한 규칙임」).
+#     정한 말투가 아닌 말로 끝내면 어긴 것이다. 다만 존댓말끼리(해요체↔합쇼체) 한 차례 안에서 섞는 것은
+#     한국 사람도 늘 한다(화계 넘나들기, v119와 같은 판단) → 정한 말투가 한 번도 안 나왔을 때만 어긴 것으로 본다.
+#   「안녕하세요」는 세지 않는다 — 받아쓰기가 「안녕」을 「안녕하세요」로 다듬는 일이 잦다.
+_SLIP_ALONE = frozenset(
+    "네 예 응 어 음 아 와 야 자 뭐 아니 아니야 그래 글쎄 글쎄요 맞아 맞다 됐다 좋다 진짜 정말 헐 대박 잠깐 잠깐만 "
+    "뭐지 뭐야 뭐더라 뭐였지 뭐라고 어떡해 어쩌지 그렇지 그치 그렇구나 그렇네 아이고 어머 이야 우와 "
+    "안녕하세요 여보세요 저기요 여기요".split())
+_SLIP_NOUN = frozenset(                       # 말끝처럼 보이지만 이름씨인 것
+    "필요 중요 담요 민요 동요 수요 강요 개요 "                                             # …요
+    "올해 새해 이해 오해 방해 피해 손해 동해 서해 남해 지난해 첫해 재해 침해 공해 화해 양해 견해 지중해 "   # …해
+    "파워 타워 샤워 아워 플라워 "                                                         # …워
+    "빨래 판다 벌써".split())
+_SLIP_LANG = ("국어", "영어", "본어", "언어", "단어", "일어", "골어", "남어", "프어", "용어", "모어", "존어", "반어",
+              "상어", "연어", "장어", "문어", "붕어", "숭어", "인어", "랑아")                # 한국어 · 연어 · 호아랑아(부름)
+_SLIP_CASUAL = frozenset(                     # 줄어들어 받침으로는 못 가리는 반말 꼴
+    "바빠 나빠 아파 고파 배고파 예뻐 이뻐 기뻐 슬퍼 커 써 꺼 켜 비싸 싸 짜 만나 끝나 신나 화나 생각나 일어나 떠나 "
+    "마셔 기다려 걸려 느려 어울려 달려 틀려 빌려 내려 버려 들려 알려 가르쳐 다쳐 지쳐 고쳐 보여 웃겨 즐겨 남겨 생겨 느껴 "
+    "몰라 달라 빨라 올라 골라 불러 눌러 서둘러 쉬어 뛰어 왜그래 하지마 가지마 걱정마 "
+    "나와 들어와 돌아와 가져와 데려와 다녀와 올라와 내려와 도와 "
+    "나가 돌아가 들어가 올라가 내려가 지나가 걸어가 데려가 가져가 놀러가 "
+    "가자 먹자 보자 만나자 놀자 쉬자 마시자 기다리자 그러자 앉자 나가자 들어가자 돌아가자 해보자 가보자 끝내자".split())
+_SLIP_ADJ_DA = frozenset("덥다 춥다 맵다 어렵다 쉽다 고맙다 반갑다 가깝다 무겁다 가볍다 귀엽다 무섭다 아름답다 즐겁다".split())
+_STYLE_WORD = re.compile(r"반말|존댓말|존대말|높임말")
+_INTRO = re.compile(r"^(?:(?:저는|저|제 이름은)\s*\S{1,12}(?:\s\S{1,12})?|\S{1,10})(?:입니다|(?:이)?라고 합니다)$")     # 「(저는) ○○입니다」 — 해요체로 말하는 사람도 제 소개는 이렇게 한다
+
+
+def _jong(ch: str) -> int:
+    """받침 번호 (0 = 없음 · 4 ㄴ · 6 ㄶ · 8 ㄹ · 17 ㅂ · 18 ㅄ · 20 ㅆ · 25 ㅌ · 26 ㅍ · 27 ㅎ)"""
+    return (ord(ch) - 0xAC00) % 28 if ch and "가" <= ch <= "힣" else 0
+
+
+def _clear_banmal(sent: str, end: str) -> bool:
+    """이 문장이 **틀림없는** 반말로 끝나는가. 조금이라도 애매하면 아니라고 한다.  end = 문장 뒤의 부호
+
+    받아쓰기는 맺은 문장에 . ? 를 찍어 준다(실제 대화 232차례 가운데 88%). 부호가 없으면 말이 끊긴 것이라
+    「찾아」가 「찾아서」인지 알 수 없다 → 그때는 「먹었어」처럼 맺음이 분명한 것만 본다."""
+    ws = sent.split()
+    w, prev, asked = ws[-1], (ws[-2] if len(ws) >= 2 else ""), "?" in end
+    if w in _SLIP_NOUN or w.endswith(_SLIP_LANG):
+        return False
+    if not end:
+        return len(w) >= 2 and w[-1] == "어" and _jong(w[-2]) == 20 and not w.endswith("있어")
+    if w == "안녕" or w in _SLIP_CASUAL or w.endswith(("거든", "하자", "지마")):
+        return True
+    b, a = w[-1], (w[-2] if len(w) >= 2 else "")
+    j = _jong(a)
+    if b in "어아":                                   # 먹었어 · 있어 · 좋아 · 많아 · 하잖아
+        return j > 0
+    if b in "돼봐줘워":                               # 안 돼 · 해 봐 · 도와줘 · 매워
+        return True
+    if b == "해":                                     # 공부해 · 뭐 해 (몇 해 · 그 해 는 이름씨)
+        return len(w) >= 2 or (bool(prev) and prev not in ("몇", "다음", "그", "지난", "첫", "한", "두", "세", "이", "올", "새", "매"))
+    if b in "와가" and len(w) == 1:                   # 비가 와 · 집에 가
+        return bool(prev)
+    if w == "자":                                     # 잘 자
+        return prev in ("잘", "빨리", "일찍", "그만", "푹")
+    if w == "마":                                     # 하지 마
+        return prev.endswith("지")
+    if w == "그래":                                   # 왜 그래
+        return prev in ("왜", "안", "또", "자꾸")
+    if b in "래까":                                   # 먹을래 · 갈까
+        return j == 8
+    if b == "게":                                     # 할게 · 먹을게 (길게 · 힘들게 는 아니다)
+        return bool(a) and a in "할갈올볼줄될살낼릴날실을킬칠쓸놀"
+    if b == "지":                                     # 했지 · 좋지 · 그렇지? (아버지 · 편지 는 아니다)
+        return j == 20 or w.endswith(("그렇지", "맞지", "좋지", "싫지", "많지", "없지", "않지", "같지", "아니지", "거지")) \
+            or (asked and w.endswith(("하지", "되지", "이지", "알지")))
+    if b in "니냐":                                   # 뭐 했니? (어머니 · 언니 는 아니다)
+        return asked and (j == 20 or w.endswith(("하니", "뭐니", "먹니", "거니", "없니", "좋니", "하냐", "거냐", "뭐냐", "이냐")))
+    if b == "야":                                     # 갈 거야 · 학생이야 · 저는 의사야 (부르는 말은 빼려고 앞말을 본다)
+        if w == "이야":
+            return False
+        return w.endswith(("거야", "뭐야", "아니야", "이야", "누구야", "어디야", "언제야", "얼마야")) \
+            or (bool(prev) and (prev[-1] in "는은가이도" or prev in ("내", "제", "우리")))
+    if b == "다":                                     # 갔다 · 좋다 · 먹는다 · 학생이다 (바다 · 보다 는 아니다)
+        return j in (4, 6, 18, 20, 25, 26, 27) or w in _SLIP_ADJ_DA or (len(w) >= 3 and w.endswith("이다"))
+    return False
+
+
+def _slip_levels(text: str, want: str = "") -> list:
+    """학습자의 말을 문장마다 갈라 말투를 적는다. 가릴 수 없는 문장은 빼고, 굳은 인사말은 "set" 으로 둔다.
+    반말 자리(want="banmal")에서는 끊긴 말도 반말로 쳐 준다 — 지킨 쪽으로 너그럽게."""
+    out = []
+    for m in re.finditer(r"([^.?!…~♪\n]+)([.?!…~♪\n]*)", text or ""):
+        sent = m.group(1).strip(" ,·\"'“”‘’「」()")
+        if len(re.findall(r"[가-힣]", sent)) < 2 or all(x.strip(",") in _SLIP_ALONE for x in sent.split()):
+            continue                                  # 「아, 맞아」「그렇지 그렇지」 — 맞장구·혼잣말뿐이다
+        w = sent.split()[-1]
+        if not re.search(r"[가-힣]$", w):
+            continue
+        if _FORMULA.search(sent) or (want == "polite" and _INTRO.search(sent)):
+            out.append("set")
+        elif w.endswith(("십시오", "십시요")) or (len(w) >= 3 and w[-2:] in ("니다", "니까", "시다") and _jong(w[-3]) == 17):
+            out.append("formal")
+        elif w.endswith(("요", "죠")) and w not in _SLIP_NOUN:
+            out.append("polite")
+        elif _clear_banmal(sent, m.group(2) or ("." if want == "banmal" else "")):
+            out.append("banmal")
+    return out
+
+
+def _speech_slip(text: str, want: str) -> str:
+    """정한 말투(want)를 어겼나 — "slip" 어겼다 · "ok" 지켰다 · "" 가릴 수 없다.  세 말투가 같은 규칙이다.
+
+    ㄱ) 존대↔반말: 여러 문장이면 어긋난 것이 **더 많거나**, 반반인데 마지막 문장이 어긋났을 때다.
+       남의 말을 옮기거나(「뭐 해? 하고 물었어요」) 말하다 스스로 고치는(「생겼군요. 아니야. 생겼어.」) 문장이 섞이기 때문이다.
+    ㄴ) 해요체↔합쇼체: 정한 말투로 끝낸 문장이 **하나도 없을 때**다.
+    (2026년 12월 실제 학습자 대화 38편에 대어 보고 정했다)"""
+    lv = _slip_levels(text, want)
+    if want != "banmal":
+        lv = [x for x in lv if x != "set"]            # 「감사합니다」「안녕히 계세요」는 존댓말이면 누구나 그 꼴이다
+    if not lv:
+        return ""
+    off = [(x == "banmal") != (want == "banmal") for x in lv]
+    if sum(off) * 2 > len(off) or (off[-1] and sum(off) * 2 == len(off)):
+        return "slip"
+    return "slip" if want != "banmal" and want not in lv else "ok"
+
+
+# 알리는 사이(학습자 차례). 한 번 알릴 때마다 한 차례씩 더 벌어진다 — 자꾸 잡으면 대화가 아니라 높임말 수업이 된다(v160).
+#   보통(2): 어긴 바로 그 차례 → 2차례 뒤 → 3차례 뒤 … · 없음(0)은 넛지를 끈 것이므로 호아랑이 말로만 짚는다.
+SLIP_GAP = {1: 3, 2: 2, 3: 1}
+SLIP_MAX = {1: 3, 2: 6, 3: 10}
+_slip_dx = {"turns": 0, "slip": 0, "ai": 0, "sent": 0}      # /version 에서 본다
 
 
 def _style_offenders(script: list, want_user: str, want_ai: str) -> list:
@@ -1459,6 +1705,10 @@ def _style_offenders(script: list, want_user: str, want_ai: str) -> list:
             continue
         who = "user" if l.get("speaker") == "user" else "ai"
         want = want_user if who == "user" else want_ai
+        # ★ v170 — 「실례합니다」「감사합니다」는 존댓말이면 누구나 그 꼴로 쓴다. 세지 않는다.
+        #   (세었더니 해요체 화자의 줄이 「합쇼체로 어긋났다」고 잡혀 「실례해요」로 고쳐졌다)
+        if want != "banmal" and _is_formula(l.get("text", "")):
+            continue
         if (lv == "banmal") != (want == "banmal"):
             bad.append(i)          # 존대↔반말 — 무조건 잘못
             continue
@@ -1602,38 +1852,43 @@ _ANSWER_HEAD = ("네", "예", "아니요", "아뇨", "아니", "응", "어", "�
                 "맞아요", "맞습니다", "알겠어요", "알겠습니다", "괜찮아요", "괜찮습니다")
 
 
-# 도움말에 요소를 실을 때 **무엇을 만들라는 것인지** 못 박는 보기.
+# 도움말에 요소를 실을 때 **무엇을 하는 말인지** 못 박는 풀이.
 #   desc("~한 적이 있다")는 판정용 문장이라 생성 지시로는 흐리다.
-#   저자가 짚은 셋(쉽게·공감·모국어)이 실제로 반영되지 않던 이유가 이것이다.
 #   {n} 자리에는 학습자의 모국어 이름이 들어간다.
+#   ★★ v170 — 예문을 걷어 냈다. 「그게 무슨 뜻이야? 좀 쉬운 말로 해 줄래?」라고 적어 두었더니
+#     모델이 그 문장을 **그대로 베껴** 존댓말 자리에 반말로 이어 붙였다
+#     (「저기요, 실례합니다. 어, 그게 무슨 뜻이야? 좀 쉬운 말로 해 줄래?」).
+#     여기에는 하는 일만 적는다. 말투는 화계 지시가, 낱말은 지금 대화가 정한다.
 FOCUS_EG = {
-    "qAskEasy":   "「그게 무슨 뜻이야? 좀 쉬운 말로 해 줄래?」처럼 **쉬운 말로 다시 해 달라고 청하는** 말",
-    "qAskSlow":   "「미안, 조금만 천천히 말해 줄래?」처럼 **천천히 해 달라고 청하는** 말",
-    "qAskAgain":  "「어? 못 들었어. 다시 말해 줄래?」처럼 **다시 해 달라고 청하는** 말",
-    "qEmpathy":   "「진짜? 힘들었겠다.」처럼 **상대의 감정을 알아주는** 말",
-    "qContinuer": "「그래서? 그다음엔 어떻게 됐어?」처럼 **더 말하게 되묻는** 말",
-    "qNative":    "「이거 {n}로는 ~인데, 한국어로는 뭐라고 해?」처럼 "
-                  "**모국어({n})를 끌어와 묻는** 말. 실제 {n} 낱말을 하나 넣어라",
+    "qAskEasy":   "상대의 말에서 **어려운 낱말 하나를 짚어** 무슨 뜻인지 묻는 말",
+    "qAskSlow":   "**천천히 말해 달라고** 부탁하는 말",
+    "qAskAgain":  "**못 들은 곳을 짚어** 다시 말해 달라고 부탁하는 말",
+    "qEmpathy":   "상대가 말한 **기분이나 사정을 알아주는** 말",
+    "qContinuer": "상대가 하던 이야기를 **더 들려 달라고 되묻는** 말",
+    "qNative":    "떠오르지 않는 낱말 하나만 **모국어({n})로 말하고** 한국어로 뭐라고 하는지 묻는 말. "
+                  "실제 {n} 낱말을 하나 넣어라",
     "qEcho":      "상대가 방금 쓴 낱말·표현을 **그대로 가져다 쓰는** 말",
     "qRephrase":  "방금 내가 한 말을 **더 쉬운 말로 바꿔 다시 하는** 말",
-    "qParaphrase":"「그러니까 ~라는 말이지?」처럼 **상대의 말을 내 말로 바꿔 확인하는** 말",
-    "qCheckUnd":  "「내 말 이해했어?」처럼 **알아들었는지 확인하는** 말",
-    "qEndTurn":   "내 말을 맺고 **「너는?」으로 차례를 넘기는** 말",
-    "qKeepTurn":  "「음… 그러니까…」처럼 **차례를 놓지 않고 이어 가는** 말",
-    "qFiller":    "「음…」「그게…」처럼 **생각할 시간을 버는** 말",
+    "qParaphrase":"상대의 말을 **짧게 간추려** 맞는지 확인하는 말",
+    "qCheckUnd":  "내 말을 **상대가 알아들었는지** 확인하는 말",
+    "qEndTurn":   "대답을 맺고 **상대에게 되물어** 차례를 넘기는 말",
+    "qKeepTurn":  "대답에 **까닭이나 이야기를 하나 더 붙여** 이어 가는 말",
+    "qFiller":    "**생각할 시간을 버는** 말로 시작해서 대답하는 말",
     "qExpand":    "상대가 꺼낸 이야기에 **내 이야기를 얹는** 말",
-    "qNewTopic":  "**새로운 이야깃거리를 꺼내는** 말",
-    "qShiftTopic":"「그건 그렇고,」처럼 **다른 이야기로 옮기는** 말",
-    "qCloseTopic":"「그 얘긴 여기까지 하고,」처럼 **이야기를 접는** 말",
-    "qReturn":    "「아까 하던 얘기로 돌아가면,」처럼 **원래 이야기로 되돌아가는** 말",
-    "qRefuse":    "**완곡하게 거절하는** 말",
-    "qAlt":       "「그럼 ~는 어때?」처럼 **다른 방법을 내놓는** 말",
-    "qCond":      "「~하면 ~할게」처럼 **조건을 걸어 협상하는** 말",
-    "qHold":      "「그래도 한 번만 부탁할게」처럼 **물러서지 않고 다시 청하는** 말",
-    "qCounter":   "**되받아 묻는** 말",
-    "qInitiate":  "**먼저 말을 거는** 말",
+    "qNewTopic":  "지금 이야기와 이어지는 **새 이야깃거리를 꺼내는** 말",
+    "qShiftTopic":"하던 이야기를 접고 **다른 이야기로 옮기는** 말",
+    "qCloseTopic":"하던 이야기를 **간추려 맺는** 말",
+    "qReturn":    "앞에서 하던 **원래 이야기로 되돌아가는** 말",
+    "qRefuse":    "까닭을 붙여 **부드럽게 거절하는** 말",
+    "qAlt":       "받아들이기 어려울 때 **다른 방법을 내놓는** 말",
+    "qCond":      "**조건을 붙여** 받아들이는 말",
+    "qHold":      "한 번 거절당한 뒤 **까닭을 대며 다시 부탁하는** 말",
+    "qCounter":   "상대의 물음에 답하기 전에 **내가 궁금한 것을 되묻는** 말",
+    "qInitiate":  "**내 용건을 먼저 꺼내는** 말",
+    "qOpinion":   "상대의 이야기에 **내 생각을 얹는** 말",
+    "qDiffer":    "상대와 **다르게 생각하는 점**을 부드럽게 꺼내는 말",
     # 「대화의 흐름 짜기」는 퀘스트가 아니라 요소 자체를 가리킨다
-    "stage":      "「그럼 이제 ~요」처럼 **한 단계를 닫고 다음 단계를 여는** 말",
+    "stage":      "**한 단계를 닫고 다음 단계를 여는** 말",
 }
 
 
@@ -1669,11 +1924,88 @@ def _hint_pick(data, native: str = "") -> tuple:
     if not _clean_str(raw, 200):
         lst = data.get("hints") or []
         raw = next((h for h in lst if _clean_str(h, 200)), "") if isinstance(lst, list) else ""
-    hint = _hint_trim(_clean_str(raw, 200))
+    hint = _hint_trim(_fix_idiom(_clean_str(raw, 200)))      # ★ v170 — 굳은 표현 바로잡기
     tr = _clean_str(data.get("tr"), 300) if (native and hint) else ""
     if tr and tr.strip() == hint.strip():
         tr = ""
     return hint, tr
+
+
+# ── ★★ v170 — 도움말 제안이 학습자에게 줄 만한 말인가 ─────────────────
+#   화면에 「저기요, 실례합니다. 어, 그게 무슨 뜻이야? 좀 쉬운 말로 해 줄래?」가 나왔다.
+#   탈이 셋이다 — ① 존댓말과 반말이 섞였다 ② 부르는 말과 되묻는 말을 한데 붙였다
+#   ③ 못 알아들은 흔적이 없는데 쉬운 말로 해 달라고 한다.
+#   지시문으로 막고, 그래도 새면 여기서 걸러 **한 번 다시** 만든다.
+_ASK_BACK = re.compile(
+    r"무슨 (?:뜻|말)(?:이|인|입)|쉬운 말로|쉽게 (?:좀 )?(?:말|얘기|이야기|설명)"
+    r"|천천히 (?:좀 )?(?:말|얘기|이야기|설명)|다시 (?:한 ?번 )?(?:말|얘기|이야기|설명)"
+    r"|못 (?:들었|알아들었|알아듣)|이해(?:가 안|를 못|하지 못|가 잘 안)")
+_HELLO = re.compile(r"^(?:저기요?[,.!~ ]*)?(?:실례합니다|실례지만|안녕하세요|안녕하십니까|처음 ?뵙겠습니다|여보세요)")
+_ASK_QID = {"qAskEasy", "qAskSlow", "qAskAgain"}      # 못 알아들었을 때 하는 말
+
+
+def _hint_flaw(hint: str, want: str, turns: int, may_ask: bool) -> str:
+    """제안의 탈을 모두 모아 한 줄로. 탈이 없으면 빈 문자열.
+    (하나만 알려 주면 다시 만들 때 나머지 탈이 남는다)
+    want = 학습자가 쓸 화계 · turns = 학습자가 지금까지 말한 차례 수
+    may_ask = 되묻는 말을 내도 되는 자리인가(못 알아들은 흔적이 있거나, 화면이 방금 그것을 권했다)"""
+    t = (hint or "").strip()
+    if not t:
+        return "빈 제안이다"
+    if "○" in t:
+        return "빈자리(○○)를 채우지 않았다"
+    if _is_dead_end(t):
+        return "대화를 닫아 버리는 말이다"
+    out = []
+    parts = [x for x in re.split(r"(?<=[.!?~…])\s+", t) if x.strip()]
+    if want == "banmal":
+        if {_speech_level(x) for x in parts} & {"formal", "polite"}:
+            out.append("반말로 말하는 사이인데 존댓말이 섞였다")
+    elif "banmal" in {_speech_level(x) for x in parts if not _is_formula(x)}:
+        out.append("존댓말로 말하는 사이인데 반말이 섞였다")
+    hello, ask = bool(_HELLO.match(t)), bool(_ASK_BACK.search(t))
+    if hello and ask:
+        out.append("부르는 말과 되묻는 말을 한데 붙였다")
+    if ask and not may_ask:
+        out.append("못 알아들은 흔적이 없는데 뜻을 되묻거나 다시(쉽게·천천히) 말해 달라고 한다")
+    if hello and turns >= 2:
+        out.append("벌써 말을 나누는 중인데 처음 부르는 말을 또 한다")
+    return " · ".join(out)
+
+
+def _best_practiced(stages: list, idx: int, last_ai: str) -> str:
+    """연습한 표현 가운데 **상대가 방금 한 말에 맞는 것** 하나. 없으면 빈 문자열.
+
+    ★ v170 — 예전에는 지금 단계의 첫 표현을 그대로 냈다. 단계 판정은 한 박자 늦으므로
+      상대가 벌써 용건을 물었는데 「저기요, 실례합니다」가 나왔다.
+      이제 앞말(cue)이 방금 들은 말과 닮은 것만 낸다. 아직 아무도 말하지 않았으면
+      앞말이 없는 표현(학습자가 먼저 여는 말)을 낸다.
+    """
+    import difflib
+    best, score = "", 0.0
+    for si, st in enumerate(stages or []):
+        for e in ((st or {}).get("expressions") or []):
+            if not isinstance(e, dict):
+                continue
+            text, cue = (e.get("text") or "").strip(), (e.get("cue") or "").strip()
+            if not text:
+                continue
+            if last_ai:
+                r = difflib.SequenceMatcher(None, cue, last_ai).ratio() if cue else 0.0
+            else:
+                r = 0.0 if cue else 0.6
+            if r and si == idx:
+                r += 0.1                     # 같은 값이면 지금 단계의 것
+            if r > score:
+                best, score = text, r
+    return best if score >= 0.5 else ""
+
+
+# 아무것도 못 만들었을 때 — 어느 자리에서나 맞는 「시간 벌기」(의사소통 전략의 지연 표현).
+#   「추천 표현이 없어요」로 돌려보내는 것보다 낫고, 맥락과 부딪히지도 않는다.
+_HINT_PAUSE = {"formal": "음, 잠시만 생각해 보겠습니다.",
+               "polite": "음, 잠깐만 생각해 볼게요.",
+               "banmal": "음, 잠깐만 생각해 볼게."}
 
 
 # ── ★ v165 — 부정확한 발화에 너그러운 판정 ─────────────────────────────
@@ -1762,6 +2094,7 @@ async def _fill_cues(plan: dict, want_ai: str) -> None:
 - 상대는 {LV_KO.get(want_ai, "해요체")}.
 - 한 문장, 짧은 구어체. 국제 통용 표준 교육과정 {LV_CAP} 어휘·문법.
 - 대답과 맞물려야 한다. 예) 대답 "네, 여기 신분증이요." → 앞말 "신분증 좀 보여 주시겠습니까?"
+{IDIOM_RULE}
 
 번호\t학습자의 대답
 {lines}
@@ -1779,7 +2112,7 @@ JSON만 출력: {{"cues":[{{"i":번호,"cue":"상대의 선행 발화"}}]}}"""
         if not isinstance(it, dict):
             continue
         n = _clamp_int(it.get("i"), 0, len(holes) - 1, -1)
-        c = _clean_str(it.get("cue"), 90)
+        c = _fix_idiom(_clean_str(it.get("cue"), 90))
         if n >= 0 and c:
             si, ei, _ = holes[n]
             plan["stages"][si]["expressions"][ei]["cue"] = c
@@ -1818,6 +2151,7 @@ async def _fix_style(plan: dict, want_user: str, want_ai: str) -> None:
 
 - 한 줄에 한 문장. {LV_CAP} 어휘·문법.
 - 구어체를 유지하라. 담화표지("아", "음", "그럼")는 그대로 두어도 된다.
+{IDIOM_RULE}
 
 JSON만 출력: {{"fixed":[{{"i":번호,"text":"고친 문장"}}]}}"""
     try:
@@ -1831,7 +2165,7 @@ JSON만 출력: {{"fixed":[{{"i":번호,"text":"고친 문장"}}]}}"""
         if not isinstance(it, dict):
             continue
         i = _clamp_int(it.get("i"), 0, len(script) - 1, -1)
-        t = _clean_str(it.get("text"), 90)
+        t = _fix_idiom(_clean_str(it.get("text"), 90))
         if i >= 0 and t:
             script[i]["text"] = t
     left = _style_offenders(script, want_user, want_ai)
@@ -2148,6 +2482,8 @@ async def roleplay_setup(request: Request):
 - 학습자가 쓸 표현(expressions)의 말투는 학습자({my_role or '학습자'})의 말투를 따른다.
 - cue와 follow는 상대({ai_role or '상대'})의 말이므로 상대의 말투를 따른다.
 
+{IDIOM_RULE}
+
 [요구사항]
 1) topic_ko, goal_ko, place_ko, user_role, ai_role — 모두 자연스러운 한국어로. 빈 항목은 목적에 맞게 합리적으로 추정.
    ★ ai_role 에 학습자가 적어 둔 **성별과 나이를 지우지 마라.** 목소리를 그걸로 고른다.
@@ -2268,7 +2604,8 @@ JSON만 출력하라. 스키마:
 
 
 _STYLE_RULES = {
-    "polite": "말투: 존댓말(해요체) 고정. 아래 페이더 규칙과 충돌하면 이 말투 지시가 우선한다.",
+    "polite": "말투: 존댓말(해요체) 고정. 아래 페이더 규칙과 충돌하면 이 말투 지시가 우선한다. "
+              "(「실례합니다」「처음 뵙겠습니다」 같은 굳은 인사말은 그 꼴 그대로)",
     "banmal": "말투: 반말(해체) 고정. 아래 페이더 규칙과 충돌하면 이 말투 지시가 우선한다.",
     "auto": "",   # 페이더 좌표에서 계산한 화계를 아래에서 직접 넣는다
 }
@@ -2412,7 +2749,7 @@ def _stt_clean(text: str) -> str:
     out, n = _STT_JUNK.subn(STT_UNHEARD, text)
     if n:
         _stt_dx["junk"] += n
-        _stt_dx["last"] = text.strip()[:60]
+        _stt_dx["last"] = _STT_JUNK.search(text).group(0)[:30]    # ★ v170 — 표식만. 앞뒤 말은 적지 않는다(/version 은 누구나 본다)
     out = _STT_DUP.sub(STT_UNHEARD + " ", out)
     return out
 
@@ -2495,17 +2832,80 @@ def _stt_lang_seen(code) -> None:
         seen[k] = seen.get(k, 0) + 1
 
 
+# ── ★ v170 — 대화 모델이 사라졌을 때 ──────────────────────────────
+#   지금 쓰는 gemini-2.5-flash-native-audio 는 미리보기 판이다. 구글은 **2027-03-31부터 끌 수 있다**고 알렸고
+#   옮겨 갈 모델로 gemini-live-1 을 들었다(Gemini deprecations 문서, 2026-12-28 확인).
+#   글 모델은 404가 나면 저절로 다음 모델로 넘어가는데(_next_model) **대화 모델에는 그 길이 없었다** —
+#   그날이 오면 대화가 통째로 안 열린다. 여기서 잇는다.
+#     · 「그런 모델이 없다」는 답일 때만 넘어간다. 다른 오류로는 바꾸지 않는다(모델이 바뀌면 대화의 결이 달라진다).
+#     · 미리 써 보려면 Render 환경 변수 LIVE_MODEL=gemini-live-1. 지우면 원래대로 돌아온다.
+#   지금 무엇으로 도는지는 /version 의 "live" 칸에서 본다.
+LIVE_MODEL = (os.environ.get("LIVE_MODEL") or "").strip().replace("models/", "") or "gemini-2.5-flash-native-audio-latest"
+_LIVE_NEXT = ["gemini-live-1", "gemini-4-live"]
+_LIVE_GONE = re.compile(r"not supported for bidi|model\S*(?: \S+){0,2}? (?:is |was |has been )?"
+                        r"(?:not found|no longer available|shut ?down|retired|deprecated)", re.IGNORECASE)
+_LIVE_ARG = re.compile(r"1007|invalid|thinking|budget|not supported|unsupported", re.IGNORECASE)
+# lost = 대화 도중 구글 쪽이 끊은 횟수 · new = 이름은 2.5 인데 구글이 새 모델로 돌려보내고 있다(글 모델은 2026-12-01 부터 그렇게 한다)
+_live_model = {"name": LIVE_MODEL, "from": "", "why": "", "new": False, "lost": 0, "last": ""}
+LIVE_IDLE_S = 100.0      # 이만큼 조용하면 소리 없는 한 조각을 보내 대화를 이어 둔다(구글은 120초에 끊는다)
+LIVE_IDLE_MAX = 4        # 잇달아 이만큼까지만 — 자리를 뜬 사람까지 붙들지는 않는다
+
+
+def _live_fit(model_id, config, new=False):
+    """모델에 맞게 설정을 다듬는다 — 2.5 뒤의 모델은 받는 칸이 달라서, 그대로 보내면 연결이 거절된다.
+      · 생각 끄기: 2.5는 예산 0. 새 모델은 그 칸을 거절하고, 안 적으면 가장 빠른 방식으로 돈다.
+      · 말하는 언어: 새 모델은 안 적으면 영어 억양에 맞춘다 → 한국어라고 적는다(2.5에는 없는 칸이다)."""
+    if "2.5" in str(model_id) and not new:
+        return config
+    up = {"thinking_config": None}
+    if getattr(config, "speech_config", None) is not None:
+        up["speech_config"] = config.speech_config.model_copy(update={"language_code": "ko-KR"})
+    return config.model_copy(update=up)
+
+
 @contextlib.asynccontextmanager
 async def _live_connect(model_id, config, lang_on):
-    """Live 세션을 연다. 받아쓰기 언어 지정이 거부되면 **그것만 빼고** 한 번 더 연다.
+    """Live 세션을 연다. 받아쓰기 언어 지정이 거부되면 **그것만 빼고** 한 번 더 연다(_live_open).
+    ★ v170 — 모델이 사라졌으면 다음 모델로 잇고, 이 서버가 떠 있는 동안은 처음부터 그 모델로 연다.
 
-    빼고도 안 붙으면 설정 탓이 아니다 — 원래 오류를 그대로 올려 보내
+    그래도 안 붙으면 원래 오류를 그대로 올려 보내
     지금까지와 똑같이 처리되게 한다(학습자에게 「연결 실패」)."""
+    tried, why, new, flip = [], "", _live_model["new"], ""
+    while True:
+        try:
+            cm, session = await _live_open(model_id, _live_fit(model_id, config, new), lang_on)
+            break
+        except Exception as e:
+            if not flip and "2.5" in str(model_id) and _LIVE_ARG.search(str(e)) and not _LIVE_GONE.search(str(e)):
+                new, flip = not new, str(e)      # 설정이 안 맞는다는 답이다 — 같은 이름으로 다른 쪽 설정을 한 번 대어 본다
+                continue
+            tried.append(str(model_id).replace("models/", ""))
+            nxt = next((m for m in _LIVE_NEXT if m not in tried), None)
+            if not nxt or not _LIVE_GONE.search(str(e)):
+                raise
+            why = f"{type(e).__name__}: {e}"[:160]
+            print(f"[서버] 대화 모델이 사라졌다 — {tried[-1]} → {nxt} 로 잇는다 ({why})")
+            model_id = "models/" + nxt
+    if not flip or re.search("thinking|budget|language", flip, re.IGNORECASE):
+        _live_model["new"] = new                 # 까닭이 분명할 때만 외워 둔다(잠깐의 말썽으로 굳어지면 대답이 느려진다)
+    if tried:
+        _live_model.update({"name": str(model_id).replace("models/", ""), "from": tried[0], "why": why})
+    try:
+        yield session
+    except BaseException as exc:
+        if not await cm.__aexit__(type(exc), exc, exc.__traceback__):
+            raise
+    else:
+        await cm.__aexit__(None, None, None)
+
+
+async def _live_open(model_id, config, lang_on):
+    """모델 하나로 연다 → (감싸개, 세션). 받아쓰기 언어 지정이 거부되면 그것만 빼고 한 번 더 연다."""
     cm = client.aio.live.connect(model=model_id, config=config)
     try:
-        session = await cm.__aenter__()
+        return cm, await cm.__aenter__()
     except Exception as first:
-        if not lang_on:
+        if not lang_on or _LIVE_GONE.search(str(first)) or re.search("thinking|budget", str(first), re.IGNORECASE):
             raise
         print(f"[받아쓰기] 한국어 지정으로 연결 실패 — 빼고 다시 연결: {type(first).__name__}: {first}")
         plain = config.model_copy(update={"input_audio_transcription": types.AudioTranscriptionConfig()})
@@ -2518,14 +2918,223 @@ async def _live_connect(model_id, config, lang_on):
         if _STT_REJECT.search(str(first)) or _stt_lang["fallbacks"] >= 3:
             _stt_lang["active"] = False
             print("[받아쓰기] 한국어 지정을 이 프로세스에서 끈다 — /version 의 stt.lang 참고")
-    try:
-        yield session
-    except BaseException as exc:
-        if not await cm.__aexit__(type(exc), exc, exc.__traceback__):
-            raise
-    else:
-        await cm.__aexit__(None, None, None)
+        return cm, session
 # ═══ 받아쓰기 언어 지정 (v164) ═══ END ═════════════════════════════════
+
+
+# ═══ 다시 듣기 (v170) ═══ START ════════════════════════════════════════
+#   학습자의 발음이 서툴면 대화 모델에 딸린 받아쓰기가 한국어를 **다른 나라 글자로** 적는다.
+#   실제 대화 42편·431차례 가운데 45차례가 그랬다(태국·일본·중국·네팔 글자 …, 2026-11~12).
+#   v164에서 「한국어」라고 일러 두었지만 그 칸은 참고일 뿐이라 그치지 않았다.
+#   ★ 호아랑은 소리를 직접 듣는다. 그 45차례 뒤에도 거의 다 제대로 대답했다 — **글자만** 틀린 것이다.
+#     그래서 고칠 것은 대화가 아니라 글자다.
+#
+#   방법: 말하기 단추를 누르고 있던 동안의 소리를 서버가 들고 있다가, 다른 나라 글자가 보이면
+#         글자를 감추고 그 소리만 **받아쓰기 전용 모델**에 한 번 더 들려준다. 돌아온 한국어로
+#         말풍선 · 대화록 · 도움말 · 판정 · 연구 자료를 함께 바꾼다.
+#   ★ 앞뒤 대화는 알려 주지 않는다. 알려 주면 안 한 말을 그럴듯하게 지어낸다.
+#   ★ 들린 대로 적게 한다(VERBATIM). 문법을 다듬는 방식(SMART)은 학습자의 틀린 말까지 고쳐 놓는다.
+#   ★ 처음 적힌 글자도 버리지 않는다 — 연구 자료(json 의 relisten)에 나란히 남긴다.
+#   ★ 그래도 못 적으면 「(안 들림)」으로 두고, 판정에서는 감점하지 않는다(JUDGE_LENIENT_NOTE).
+#   끄려면 STT_RELISTEN=off (예전처럼 들린 글자를 그대로 보인다). 몇 번 그랬는지는 /version 의 stt.relisten.
+RELISTEN_ON = (os.environ.get("STT_RELISTEN") or "on").strip().lower() not in ("off", "0", "false", "no", "none")
+RELISTEN_MODEL = (os.environ.get("RELISTEN_MODEL") or "").strip() or "gemini-transcribe-1"
+RELISTEN_TIMEOUT_S = 20.0           # 어떤 일이 있어도 이만큼까지만. 넘으면 「(안 들림)」으로 두고 대화를 이어 간다
+RELISTEN_MAX = 40                   # 한 판에 많아야 이만큼
+TURN_CROSS_S = 0.8                  # 다시 누른 지 이만큼 안에 온 글은 앞 차례의 것이다(받아쓰기는 말보다 늦다)
+RELISTEN_PCM_MAX = 32000 * 46       # 한 차례의 소리는 46초까지(화면이 45초에 끊는다) — 1초에 32KB
+_relisten_dx = {"try": 0, "ok": 0, "native": 0, "miss": 0, "err": 0, "sec": 0.0, "model": "", "last": ""}
+_relisten_rest = {"until": 0.0, "bad": 0}     # 전용 모델을 못 쓰는 동안(이름 틀림·권한 없음) 헛걸음하지 않게
+
+# 화면 언어마다 쓰는 글자 — 나머지 언어는 로마자다
+_LANG_SCRIPT = {"zh": ("HAN",), "ja": ("KANA", "HAN"), "th": ("THAI",), "ru": ("CYRILLIC",), "mn": ("CYRILLIC",),
+                "uk": ("CYRILLIC",), "ky": ("CYRILLIC",), "ne": ("DEVANAGARI",), "lo": ("LAO",), "my": ("MYANMAR",),
+                "km": ("KHMER",), "uz": ("LATIN", "CYRILLIC"), "ko": ()}
+
+# 한국어 대화에 섞여도 이상하지 않은 영어 — 이것만으로는 다시 듣지 않는다
+_LATIN_OK = frozenset(("ok okay yes yeah yep no nope oh ah um uh hmm hi hello hey bye goodbye thanks thank you "
+                       "sorry please wow good nice great really").split())
+
+
+class _Turn:
+    """학습자의 한 차례 — 말하기 단추를 한 번 누른 것."""
+    __slots__ = ("n", "at", "open", "pcm", "raw", "entry", "pos", "state", "task", "bad")
+
+    def __init__(self, n):
+        self.n, self.at, self.open, self.pcm, self.raw = n, time.time(), True, bytearray(), ""
+        self.entry = self.task = self.pos = self.bad = None     # 대화록의 칸 · 다시 듣는 일 · 말이 끝났을 때 대화록의 길이 · 못 적은 결과
+        self.state = ""        # "" 그대로 · wait 다시 듣는 중 · ok 고쳐 적음 · native 모국어로 말함 · miss 끝내 못 적음
+
+
+def _is_latin(ch: str) -> bool:
+    return ch.isascii() or "\u00aa" <= ch <= "\u024f" or "\u1e00" <= ch <= "\u1eff"
+
+
+def _foreign_kind(text: str) -> str:
+    """한국어로 적히지 않았나 — script 다른 나라 글자가 있다 · latin 뜻 모를 로마자다 · "" 괜찮다."""
+    ko = lat = 0
+    for tok in (text or "").replace(STT_UNHEARD, " ").split():
+        w = [c for c in tok if c.isalpha()]
+        if not w:
+            continue
+        if any(not _is_hangul(c) and not _is_latin(c) for c in w):
+            return "script"
+        if any(_is_hangul(c) for c in w):
+            ko += 1
+        else:
+            w = "".join(w)
+            if len(w) >= 2 and not (w.isupper() and len(w) <= 5) and w.lower() not in _LATIN_OK:
+                lat += 1                              # TV·BTS 같은 줄임말은 세지 않는다
+    if not ko:
+        return "latin" if lat else ""
+    return "latin" if lat >= 2 and lat * 2 >= ko else ""
+
+
+def _script(text: str) -> str:
+    """한글이 아닌 글자 가운데 가장 많은 것 (THAI · CYRILLIC · HAN · LATIN …). 없으면 빈 글."""
+    c = {}
+    for ch in text or "":
+        if ch.isalpha() and not _is_hangul(ch):
+            k = "LATIN" if _is_latin(ch) else unicodedata.name(ch, "?").split()[0]
+            k = {"CJK": "HAN", "HIRAGANA": "KANA", "KATAKANA": "KANA", "KATAKANA-HIRAGANA": "KANA"}.get(k, k)
+            c[k] = c.get(k, 0) + 1
+    if "KANA" in c:
+        c["KANA"] += c.pop("HAN", 0)                  # 일본어는 한자를 섞어 쓴다
+    return max(c, key=c.get) if c else ""
+
+
+def _relisten_pick(text: str, secs: float) -> str:
+    """다시 적은 글을 써도 되는가 → 다듬은 글, 아니면 빈 글.
+    한글이 거의 다여야 하고, 그 시간에 말할 수 있는 길이여야 한다(넘으면 지어낸 말이다)."""
+    t = re.sub(r"\s+", " ", _stt_clean(re.sub(r"\[불명\]", STT_UNHEARD, text or ""))).strip()
+    words = [w for w in t.replace(STT_UNHEARD, " ").split() if any(c.isalpha() for c in w)]
+    ko = sum(1 for w in words if any(_is_hangul(c) for c in w))        # 글자가 아니라 낱말로 센다 — 「제 이름은 Nguyen Van Minh이에요」
+    if not ko or ko * 2 < len(words) or _foreign_kind(t) == "script":
+        return ""
+    if sum(1 for c in t if _is_hangul(c)) > max(14, secs * 10 + 6) or "들리는 말만" in t or "외국 글자는" in t:
+        return ""
+    return t
+
+
+def _same_words(a: str, b: str) -> bool:
+    """두 귀가 거의 같은 글로 적었는가 — 로마자가 엉터리 받아쓰기인지 정말 영어인지 가른다."""
+    a, b = (re.sub(r"[^\w]+", "", x).lower() for x in (a or "", b or ""))
+    return bool(a and b) and difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def _wav16k(pcm: bytes) -> bytes:
+    """16kHz·16비트·한 줄짜리 알맹이에 WAV 머리말을 붙인다."""
+    def u(v, k):
+        return int(v).to_bytes(k, "little")
+    n = len(pcm)
+    return (b"RIFF" + u(36 + n, 4) + b"WAVEfmt " + u(16, 4) + u(1, 2) + u(1, 2) + u(16000, 4)
+            + u(32000, 4) + u(2, 2) + u(16, 2) + b"data" + u(n, 4) + pcm)
+
+
+def _pcm_quiet(pcm: bytes) -> bool:
+    """소리가 거의 없는가 — 조용한 소리를 들려주면 모델이 없는 말을 지어낸다."""
+    a = array.array("h", bytes(pcm[:len(pcm) & ~1]))
+    if sys.byteorder == "big":
+        a.byteswap()
+    return not a or max(max(a), -min(a)) < 500
+
+
+def _heard(resp) -> str:
+    """답에서 받아쓴 글만 모은다. 여러 토막으로 오면 빈칸으로 잇는다."""
+    out = []
+    for c in (getattr(resp, "candidates", None) or [])[:1]:
+        for p in (getattr(getattr(c, "content", None), "parts", None) or []):
+            if getattr(p, "thought", None):
+                continue
+            t = getattr(getattr(p, "audio_transcription", None), "text", None) or getattr(p, "text", None)
+            if t:
+                out.append(t.strip())
+    return re.sub(r"\s+", " ", " ".join(out)).strip()
+
+
+async def _hear_stt(data: bytes, mime: str) -> str:
+    """첫째 귀 — 받아쓰기 전용 모델. 「한국어」라고 알려 주고 들린 대로 적게 한다."""
+    cfg = types.GenerateContentConfig(
+        audio_transcription_config=types.AudioTranscriptionConfig(language_codes=["ko-KR"]))
+    return _heard(await client.aio.models.generate_content(
+        model=RELISTEN_MODEL, contents=[types.Part.from_bytes(data=data, mime_type=mime)], config=cfg))
+
+
+_HEAR_PROMPT = """녹음에서 들리는 말만 한글로 받아쓰라.
+- 말하는 사람은 한국어를 배우는 외국인이다. 발음이 서툴러 다른 나라 말처럼 들려도 한국어로 듣고 한글로 적어라. 외국 글자는 쓰지 마라.
+- 고치지 마라. 틀린 조사·어미·높임말, 되풀이, 더듬는 말, 「음」「어」도 들린 그대로 적어라.
+- 들리지 않은 말을 짐작해서 채우거나 문장을 완성하지 마라. 못 알아들은 자리는 [불명]으로 적어라.
+- status: 한국어로 적었으면 ok, 말소리가 없으면 no_speech, 거의 못 알아들었으면 unclear, 분명히 다른 나라 말이면 not_korean.
+  ok 가 아니면 text 는 비워라.
+JSON만 출력: {"status":"","text":""}"""
+
+
+async def _hear_llm(data: bytes, mime: str) -> tuple:
+    """둘째 귀 — 판정에 쓰는 글 모델에게 소리를 들려준다(첫째가 못 적었거나 못 쓸 때) → (status, 글, 모델)."""
+    name = _analysis_model["name"]
+    resp = await client.aio.models.generate_content(
+        model=name, contents=[types.Part.from_bytes(data=data, mime_type=mime), _HEAR_PROMPT],
+        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.0,
+                                           thinking_config=types.ThinkingConfig(thinking_budget=0)))
+    d = _parse_json_loose(getattr(resp, "text", "") or "")
+    d = d if isinstance(d, dict) else {}
+    return str(d.get("status") or ""), re.sub(r"\s+", " ", str(d.get("text") or "")).strip(), getattr(resp, "model_version", None) or name
+
+
+async def _relisten(data: bytes, mime: str, secs: float, raw: str, lang: str = "") -> dict:
+    """소리를 다시 듣고 한국어로 적는다 → {"state", "text", "model"}
+      ok     한국어로 적혔다 — 그 글로 바꾼다
+      native 다시 들어도 다른 나라 말이다 — 정말 모국어로 말한 것이다(막혔을 때 모국어로 말해 보는 것도 연습이다)
+      miss   들었지만 못 적었다   ·   err 부르지 못했다(한도 초과 · 모델 없음 · 시간 넘김)
+    native 는 아무 때나 내지 않는다. 두 귀의 말이 맞거나, 그 글자가 학습자의 화면 언어 글자일 때만이다."""
+    first, own, errs = _script(raw), "", []
+    mine = first in _LANG_SCRIPT.get(lang, ("LATIN",))     # 처음 적힌 글자가 학습자의 화면 언어 글자인가
+    limit = 4.0 + min(secs, 45.0) * 0.1                # 10초짜리 말에 5초
+    if time.time() >= _relisten_rest["until"]:
+        try:
+            t = await asyncio.wait_for(_hear_stt(data, mime), limit)
+            _relisten_rest["bad"] = 0
+            good = _relisten_pick(t, secs)
+            if good:
+                return {"state": "ok", "text": good, "model": RELISTEN_MODEL}
+            if t and _script(t) == first:
+                own = t[:400]
+                # 두 번 다 같은 나라 글자다. 학습자의 화면 언어 글자이거나 글까지 같으면 정말 그 말을 한 것이다.
+                # 아니면(베트남 학습자의 말이 두 번 다 태국 글자로 적히는 일이 있다) 둘째 귀에도 묻는다.
+                if _same_words(raw, t) if first == "LATIN" else mine:
+                    return {"state": "native", "text": own, "model": RELISTEN_MODEL}
+        except Exception as e:
+            errs.append(f"{RELISTEN_MODEL} {type(e).__name__}: {e}"[:120])
+            _relisten_rest["bad"] += 1
+            if re.search(r"\b40[34]\b|NOT_FOUND|PERMISSION", str(e)) or _relisten_rest["bad"] >= 3:
+                _relisten_rest.update(until=time.time() + 1800, bad=0)
+    try:
+        st, t, who = await asyncio.wait_for(_hear_llm(data, mime), limit)
+        good = _relisten_pick(t, secs) if st == "ok" else ""
+        if good:
+            return {"state": "ok", "text": good, "model": who}
+        if st == "ok" and first == "LATIN" and _same_words(own or raw, t):
+            return {"state": "native", "text": own or t[:400], "model": who}
+        if st == "not_korean" and (own or mine):
+            return {"state": "native", "text": own, "model": who}
+        return {"state": "miss", "text": "", "model": who, "why": st or "빈 답"}
+    except Exception as e:
+        errs.append(f"{_analysis_model['name']} {type(e).__name__}: {e}"[:120])
+    if own and mine:
+        return {"state": "native", "text": own, "model": RELISTEN_MODEL}
+    return {"state": "err", "text": "", "model": "", "why": " | ".join(errs)}
+
+
+def _relisten_count(r: dict, sec: float) -> None:
+    """/version 에서 볼 수 있게 센다 — 학습자의 말은 적지 않는다."""
+    d = _relisten_dx
+    d["try"] += 1
+    d[r["state"]] += 1
+    d["sec"] = round(d["sec"] + (sec - d["sec"]) / d["try"], 2)      # 한 번에 걸린 시간의 평균
+    d["model"] = r.get("model") or d["model"]
+    if r.get("why"):
+        d["last"] = str(r["why"])[:200]
+# ═══ 다시 듣기 (v170) ═══ END ══════════════════════════════════════════
 
 
 # ── 목소리 (Chirp 3 HD 프리빌트 보이스 — Live API·TTS 공용) ──────────────
@@ -2643,6 +3252,15 @@ def _tts_prompt(text: str, voice: str, style_on: bool = True) -> str:
     if not style_on or voice not in _CHILD_VOICES:
         return text
     return f'{TTS_CHILD_STYLE}: "{text}"'
+
+
+def _tts_say(model: str, text: str, prompt_text: str):
+    """★ v170 — 3.8 부터는 글을 **적힌 그대로** 읽는다. 「밝은 아이 목소리로: …」를 앞에 붙이면
+    그 말까지 소리 내어 읽으므로, 말투는 따로 난 칸(speech_metadata.style)에 넣는다."""
+    if "2.5" in model or not hasattr(types, "SpeechMetadata"):
+        return prompt_text
+    meta = types.SpeechMetadata(style=TTS_CHILD_STYLE) if prompt_text != text else None
+    return [types.Content(role="user", parts=[types.Part(text=text, speech_metadata=meta)])]
 
 
 _tts_model = {"name": TTS_MODEL}
@@ -2793,7 +3411,8 @@ async def cloud_tts_pcm(text: str, voice: str, style_on: bool = True) -> bytes |
 
 async def _next_tts_model(bad: str) -> str | None:
     _tts_tried.add(bad)
-    for c in ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts", "gemini-2.5-flash-tts"]:
+    # ★ v170 — 2.5 미리보기 판은 2027-01-30 부터 꺼진다. 살아 있는 이름을 앞에 둔다.
+    for c in ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]:
         if c not in _tts_tried:
             return c
     try:
@@ -2985,6 +3604,23 @@ async def _idc_translate(item: dict, lang: str) -> dict:
     return tr
 
 
+def _quiz_window(n_lines: int, mark: int, ctx=None, ev=None) -> dict:
+    """★ v170 — 물음과 함께 보일 줄(ctx)과 답의 근거가 되는 줄(ev).
+
+    지적: 「저 하나의 발화만으로 상황을 추론하기 힘들다.」 한 줄만 떼어 놓으면
+    누구에게 무슨 까닭으로 한 말인지 알 길이 없다. **앞 두 줄과 뒤 한 줄**을 함께 보인다.
+    편마다 정해 둔 것이 있으면(코퍼스의 quiz.ctx·ev) 그것을 쓴다.
+    """
+    last = max(0, n_lines - 1)
+    ok = (isinstance(ctx, (list, tuple)) and len(ctx) == 2
+          and all(isinstance(x, int) for x in ctx) and 0 <= ctx[0] <= mark <= ctx[1] <= last)
+    a, b = (ctx[0], ctx[1]) if ok else (max(0, mark - 2), min(last, mark + 1))
+    evs = [x for x in (ev or []) if isinstance(x, int) and a <= x <= b]
+    if not evs and mark + 1 <= b:
+        evs = [mark + 1]                       # 근거를 안 정했으면 바로 뒤의 반응
+    return {"ctx": [a, b], "ev": evs}
+
+
 def _idc_corpus_scene(item: dict, tr: dict) -> dict:
     """검수 대화문 → /idc-lesson 이 내보내던 것과 **같은 모양**으로."""
     tl = tr.get("lines") or []
@@ -3034,6 +3670,7 @@ def _idc_corpus_scene(item: dict, tr: dict) -> dict:
         out[k], out[k + "_n"] = t, _clean_str(n, 160)
         if ok_:
             out["ans"] = k
+    out.update(_quiz_window(len(script), item.get("mark", 0), q.get("ctx"), q.get("ev")))   # ★ v170
     return {"from": "corpus", "id": item.get("id", ""),
             "place": item.get("place", ""), "place_n": _clean_str(tr.get("place"), 120),
             "script": script, "mark": item.get("mark", 0), "quiz": out,
@@ -3138,15 +3775,18 @@ async def _idc_scene(el: dict, lang: str, tier: str, seen: list, mine: list) -> 
    - 그 줄은 **설명 없이 보아도 자연스러워야** 한다. 억지로 끼워 넣지 마라.
 
 3) quiz — mark 줄을 두고 묻는다. 학습자는 아직 아무 설명도 못 들었다.
-   - q: "왜 이렇게 말했을까요?" 같은 짧은 물음.
-   - right: 맞는 풀이 한 줄. **학술어 없이** 쉬운 말로.
-   - wrong1, wrong2: 틀린 풀이 **두 줄**.
-     ★★ 둘 다 그럴듯해야 한다. 이 힘을 **모르는 사람이 실제로 하는 오해**여야 한다.
-        "배가 고파서" 같은 엉뚱한 것은 고르는 재미도 배울 것도 없다.
-        나쁜 예) "졸려서"  좋은 예) "대답하고 싶지 않아서" / "질문을 못 알아들어서"
-     ★ 둘은 서로 달라야 한다. 같은 말을 돌려 쓰지 마라.
-   - hint: 틀린 쪽을 고른 학습자에게 할 한 마디. 나무라지 말고
-     "그렇게 볼 수도 있어요. 그런데 ~" 로 이어라.
+   화면에는 mark 줄과 함께 **그 앞 두 줄과 뒤 한 줄**이 보인다.
+   - q: "표시한 말로 무엇을 했을까요?" 처럼 **그 말로 한 일**을 묻는다.
+     ★ 「왜 그랬을까」는 묻지 마라. 속마음은 화면에서 확인할 수 없어 정답이 여럿이 된다.
+   - right: 그 말로 한 일 한 줄. **학술어 없이** 쉬운 말로. 앞뒤 줄을 보면 확인되어야 한다.
+   - wrong1, wrong2: 그 말로 **하지 않은** 일 두 줄.
+     ★★ 둘 다 보이는 줄과 **어긋나야** 한다. 「그럴 수도 있겠다」 싶으면 정답이 둘이 되니 버려라.
+        나쁜 예) 「너는?」을 두고 "친구도 고향에 가는지 궁금해서 물었어" — 그럴 수도 있다
+        좋은 예) 「너는?」을 두고 "친구 질문을 다시 말해 달라고 했어" — 이미 대답했으니 아니다
+     ★ "배가 고파서" 같은 엉뚱한 것도 안 된다. 대충 들으면 고를 만한 것이어야 한다.
+     ★ 셋은 뜻이 서로 겹치지 않고 길이도 비슷해야 한다.
+   - hint: 틀린 쪽을 고른 학습자에게 할 한 마디. 나무라지 말고,
+     **보이는 줄에 있는 말을 「 」로 짚어서** 알려 주어라.
    ※ 왜 셋인가 — 둘이면 아무렇게나 눌러도 절반이 맞는다. 그러면 「첫 시도에 맞혔는가」가
      **알아차렸는가의 지표가 되지 못한다.** 셋이면 기저율이 33%로 내려간다.
 {f"- script 각 줄과 place, quiz 의 q·right·wrong 에 {native} 번역을 native/…_n 으로 넣어라." if native else "- native 관련 필드는 빈 문자열로 둔다."}
@@ -3191,7 +3831,9 @@ JSON만 출력:
     for i in range(len(cand) - 1, 0, -1):
         j = os.urandom(1)[0] % (i + 1)
         cand[i], cand[j] = cand[j], cand[i]
-    out = {"q": _clean_str(q.get("q"), 90) or "왜 이렇게 말했을까요?",
+    out = {"q": _clean_str(q.get("q"), 90) or {
+               "formal": "표시한 말로 무엇을 했습니까?", "banmal": "표시한 말로 뭘 했을까?"}.get(
+               tier, "표시한 말로 무엇을 했을까요?"),
            "q_n": _clean_str(q.get("q_n"), 120),
            "hint": _clean_str(q.get("hint"), 160),
            "hint_n": _clean_str(q.get("hint_n"), 200),
@@ -3201,6 +3843,7 @@ JSON만 출력:
         out[k], out[k + "_n"] = t, n
         if ok_:
             out["ans"] = k
+    out.update(_quiz_window(len(script), mark))       # ★ v170 — 앞뒤 대화를 함께 보인다
     frm = "mine" if (_clean_str(data.get("from"), 8) == "mine" and mine_txt) else "new"
     if mine_txt and frm == "new":
         # 기록을 주었는데도 새로 지었다 — 프롬프트가 안 먹은 것이다. 밖에서 보이게 센다.
@@ -3757,7 +4400,8 @@ async def tts_endpoint(request: Request):
                 speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
                     prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice))))
             resp = await asyncio.wait_for(
-                client.aio.models.generate_content(model=model_name, contents=prompt_text, config=cfg),
+                client.aio.models.generate_content(
+                    model=model_name, contents=_tts_say(model_name, text, prompt_text), config=cfg),
                 timeout=25.0)
             data = b""
             for cand in (getattr(resp, "candidates", None) or []):
@@ -3765,7 +4409,7 @@ async def tts_endpoint(request: Request):
                 for part in (getattr(content, "parts", None) or []):
                     inline = getattr(part, "inline_data", None)
                     if inline is not None and inline.data:
-                        data += inline.data
+                        data += _pcm_from_wav(inline.data)      # ★ v170 — 3.8 은 WAV 통에 담아 준다
             if not data:
                 raise RuntimeError("no_audio_in_response")
             if len(_tts_cache) > 300:
@@ -3807,6 +4451,7 @@ async def stt_endpoint(audio: UploadFile = File(...), hint: str = Form(default="
         "- 문법·조사·맞춤법을 고치지 마라. 어색해도 들린 대로 적는다.\n"
         "- 잘못 발음한 음절은 잘못 발음한 대로 적어라 (예: '얼마예요'로 들리지 않으면 '올마에요'처럼 들린 대로).\n"
         "- 말이 중간에 끊겼으면 끊긴 데까지만 적어라. 알아서 완성하지 마라.\n"
+        "- 발음이 다른 나라 말처럼 들려도 **한글로만** 적어라. 외국 글자는 쓰지 마라.\n"      # ★ v170
         "- 아무 말도 안 들리거나 잡음뿐이면 빈 문자열을 출력하라.\n"
         "전사 텍스트만 출력하고 다른 말은 하지 마라.")
     try:
@@ -3818,6 +4463,9 @@ async def stt_endpoint(audio: UploadFile = File(...), hint: str = Form(default="
                 config=cfg),
             timeout=25.0)
         text = re.sub(r"\s+", " ", (getattr(resp, "text", "") or "")).strip()[:200]
+        if RELISTEN_ON and _foreign_kind(text) == "script":        # ★ v170 — 그래도 외국 글자로 적었으면 한 번 더 듣는다
+            r = await _relisten(data, "audio/m4a" if mime == "audio/mp4" else mime, 45.0, text)
+            text = (r["text"] if r["state"] == "ok" else _judge_mask(text).replace(JUDGE_UNHEARD, "").strip())[:200]
         return {"text": text}
     except Exception as e:
         print(f"[STT] 인식 실패: {e}")
@@ -4692,7 +5340,14 @@ async def version_check():
             # v164 — 받아쓰기 언어 지정. active 가 true 이고 seen 에 ko 만 오르면 정상.
             #   active=false 이고 fail 이 차 있으면 Gemini 가 거부해서 예전 방식으로 돌고 있는 것.
             "lang": {k: (dict(v) if isinstance(v, dict) else v) for k, v in _stt_lang.items()},
+            # ★ v170 — 다시 듣기. ok = 한국어로 고쳐 적음 · native = 정말 모국어로 말함 · miss = 못 적음 · err = 부르지 못함
+            #   err 만 오르면 last 를 본다(한도 초과·모델 이름). sec = 한 번에 걸린 평균 초.
+            "relisten": {"on": RELISTEN_ON, **_relisten_dx},
         },
+        # ★ v170 — 대화 모델. from 이 차 있으면 앞 모델이 사라져 저절로 옮겨 간 것. lost = 대화 도중 구글 쪽이 끊은 횟수
+        "live": dict(_live_model),
+        # ★ v170 — 판정·총평·도움말에 구글이 실제로 답한 모델 이름(우리가 부른 이름과 다를 수 있다)
+        "judge_model": {"ask": _analysis_model["name"], "real": _model_seen["judge"]},
         # 「상호작용 대화 능력」 학습 화면
         "idc": {
             "ok": _idc_dx["ok"], "fail": _idc_dx["fail"],
@@ -4710,8 +5365,14 @@ async def version_check():
             "ok": _hint_dx["ok"],
             "fail": _hint_dx["fail"],
             "empty": _hint_dx["empty"],
+            "redo": _hint_dx.get("redo", 0),     # ★ v170 — 탈이 있어 다시 만든 수
             "last": _hint_dx["last"][:200],
         },
+        # ★ v170 — 높임법 넛지. turns = 말투를 가린 차례 · slip = 어긴 차례 · ai = 호아랑이 말로 짚은 것 · sent = 화면에 알린 것
+        "slip": dict(_slip_dx),
+        # ★ v170 — 호아랑의 말 길이. over 가 자꾸 늘면 [한 턴 길이] 지시가 안 먹는 것이다.
+        "turnlen": {"limit": LV_N_SENT, "turns": _len_dx["turns"], "over": _len_dx["over"],
+                    "max": _len_dx["max"], "last": _len_dx["last"][:120]},
     }
 
 
@@ -5273,7 +5934,8 @@ async def _handle_session(websocket: WebSocket):
              if len(_solo) >= len(IDC_SCORED_KEYS) - 1 and scaf_level < 3 else ""))
 
     # 라이브 세션 핸들 보관 — 분석 태스크가 대화 중에 비계 지시를 주입할 때 쓴다
-    live = {"session": None}
+    # ★ v170 — lost 구글 쪽이 끊었다 · sent 마지막으로 보낸 때 · keep 조용한 소리로 이어 둔 횟수
+    live = {"session": None, "lost": False, "sent": time.time(), "keep": 0, "ending": False}
 
     if rp_plan:
         system_prompt = build_roleplay_prompt(d, p, ui_lang, user_name, rp_plan, rp_style,
@@ -5298,16 +5960,164 @@ async def _handle_session(websocket: WebSocket):
         "total": len(rp_plan["stages"]) if rp_plan else 0,
         "completed_at_turns": None,    # 전 단계 충족 시점의 학습자 턴 수 (100% 초과 계산 기준)
         "percent": 0,
-        "last_len": 0,                 # 마지막 분석 시점의 convo 길이
         "last_at": 0.0,
         "running": False,
     }
 
-    def add_frag(role: str, text: str):
-        if convo and convo[-1]["role"] == role:
-            convo[-1]["text"] += text
+    # ★ v170 — 다시 듣기. turn 지금 차례 · prev 앞 차례 · n 번호 · used 다시 들은 수 · tasks 듣는 중인 것
+    #   ai_new = 학습자가 말을 마쳤다(또는 단추로 부탁했다) → 호아랑의 다음 말은 새 칸에 적는다
+    rl = {"turn": None, "prev": None, "n": 0, "used": 0, "tasks": set(), "ai_new": False}
+    fix_on = websocket.query_params.get("fix") == "1"      # 고친 글을 받을 줄 아는 화면인가(기기에 남은 옛 화면은 모른다)
+
+    def _join(e) -> None:
+        """한 칸의 글 — 대답 없이 잇달아 누르고 말하면 한 칸에 두 차례가 산다. 그 사이를 한 칸 띄운다."""
+        ps = [x for _, x in sorted(e["parts"].items()) if x.strip()]
+        e["text"] = ps[0] if len(ps) == 1 else " ".join(x.strip() for x in ps)
+
+    def add_frag(role: str, text: str, t=None):
+        """대화록에 한 조각을 잇는다. t = 학습자의 차례 — 받아쓰기가 호아랑의 대답보다 늦게 와도 **제자리**에 적는다.
+        학습자의 칸: parts 차례마다의 글(나중에 한쪽만 고칠 수 있게) · seen 분석이 읽은 차례 · wait 다시 듣는 중인 차례"""
+        if role == "ai":
+            if convo and convo[-1]["role"] == "ai" and not rl["ai_new"]:
+                convo[-1]["text"] += text
+            else:
+                convo.append({"role": "ai", "text": text})
+            rl["ai_new"] = False
+            return
+        e = t.entry if t is not None else None
+        if e is None and not (t is not None and t.pos is not None and t.pos < len(convo)) and convo and convo[-1]["role"] == "user":
+            e = convo[-1]
+        elif e is None:
+            e = {"role": "user", "text": "", "parts": {}, "seen": set(), "wait": set()}
+            convo.insert(len(convo) if t is None or t.pos is None else t.pos, e)      # pos 뒤에 대답이 벌써 있으면 그 앞에 끼운다
+        n = 0
+        if t is not None:
+            t.entry, n = e, t.n
+        e["parts"][n] = e["parts"].get(n, "") + text
+        _join(e)
+
+    def _turn_write(t, text: str) -> None:
+        """그 차례의 글만 갈아 끼운다."""
+        if t.entry is None:
+            add_frag("user", "", t)
+        t.entry["parts"][t.n] = text
+        _join(t.entry)
+
+    def _new_lines(final: bool = False) -> list:
+        """분석이 아직 읽지 않은 것 → [(칸, 차례 번호들, 글)].
+
+        예전에는 「대화록의 몇째 칸까지 보았나」 하나로 셌다. 그래서 분석이 모델을 기다리는 사이에 한 말,
+        이미 본 칸에 이어 적힌 말은 **한 번도 세지 않고** 지나갔다. 이제 학습자의 말은 누른 차례마다 꼭 한 번 읽는다.
+        다시 듣는 중인 말은 고쳐진 뒤에 읽는다(마지막 분석이면 있는 대로 읽는다)."""
+        out = []
+        for m in convo:
+            if m["role"] == "ai":
+                if not m.get("seen") and m["text"].strip():
+                    out.append((m, None, m["text"]))
+                continue
+            ns = [n for n, x in sorted(m["parts"].items())
+                  if x.strip() and n not in m["seen"] and (final or n not in m["wait"])]
+            if ns:
+                out.append((m, ns, " ".join(m["parts"][n].strip() for n in ns)))
+        return out
+
+    async def _tell_fix(t, state: str, **kw) -> None:
+        if fix_on:
+            try:
+                await websocket.send_text(json.dumps({"type": "user_fix", "turn": t.n, "state": state, **kw}))
+            except Exception:
+                pass
+
+    def _relisten_can(t) -> bool:
+        return RELISTEN_ON and rl["used"] < RELISTEN_MAX and (t.open or len(t.pcm) >= 8000)      # 0.25초도 안 되면 들을 것이 없다
+
+    async def _relisten_begin(t) -> None:
+        """이 차례는 글자가 틀렸다 — 글자를 감추고, 말이 끝나는 대로 다시 듣는다."""
+        t.state = "wait"
+        _turn_write(t, JUDGE_UNHEARD)      # 다시 듣는 동안 도움말·분석이 읽을 글
+        t.entry["wait"].add(t.n)
+        slip.update(buf="", said="")       # 틀린 글자로 말투를 가리지 않는다
+        await _tell_fix(t, "wait", late=t.pos is not None and t.pos < len(convo) - 1)
+        if not t.open:
+            _relisten_go(t)
+
+    def _relisten_go(t) -> None:
+        if t.task is None:
+            rl["used"] += 1
+            t.task = asyncio.create_task(_relisten_job(t))
+            rl["tasks"].add(t.task)
+            t.task.add_done_callback(rl["tasks"].discard)
+
+    async def _relisten_job(t) -> None:
+        """소리를 다시 들려주고 돌아온 글로 바꾼다. 무슨 일이 나도 대화는 그대로 간다."""
+        t0, pcm, r = time.time(), bytes(t.pcm), {"state": "miss", "text": "", "model": "", "why": "소리가 비었다"}
+        t.pcm = bytearray()                # 소리는 여기까지만 들고 있는다
+        try:
+            if len(pcm) >= 8000 and not _pcm_quiet(pcm):
+                r = await asyncio.wait_for(_relisten(_wav16k(pcm), "audio/wav", len(pcm) / 32000, t.raw, hint_lang["code"] or "ko"), RELISTEN_TIMEOUT_S)
+        except Exception as e:
+            r = {"state": "err", "text": "", "model": "", "why": f"{type(e).__name__}: {e}"[:120]}
+        sec = time.time() - t0
+        _relisten_count(r, sec)
+        print(f"[다시 듣기] {t.n}번째 차례 — {_script(t.raw) or '?'} 글자 → {r['state']} ({sec:.1f}초 · {r.get('model') or '-'})"
+              + (f" · {r['why']}" if r.get("why") else ""))
+        if r["state"] in ("ok", "native") and r["text"]:
+            t.state = r["state"]
+            await _turn_fixed(t, r["text"], r.get("model") or "")
         else:
-            convo.append({"role": role, "text": text})
+            t.bad = r
+            await _relisten_miss(t)
+
+    async def _relisten_miss(t) -> None:
+        """다시 들어도 못 적었다 — 처음 적힌 글에서 살릴 것을 살린다. 뒤늦게 온 조각이 있으면 한 번 더 부른다."""
+        raw, st = re.sub(r"\s+", " ", _stt_clean(t.raw)).strip(), t.bad["state"]
+        if st == "native" or (st == "err" and _foreign_kind(raw) == "latin"):
+            t.state, text = "native", raw                   # 부르지 못했다. 로마자는 정말 영어일 수도 있으니 그대로 둔다
+        else:                                               # 알아들은 한국어는 남기고 나머지만 「(안 들림)」
+            t.state, text = "miss", _judge_mask(raw.replace(STT_UNHEARD, " ")) or JUDGE_UNHEARD
+        await _turn_fixed(t, text, t.bad.get("model") or "")
+
+    async def _turn_fixed(t, text: str, model: str) -> None:
+        """고친 글을 대화록에 적고 화면에 알린다."""
+        _turn_write(t, text)
+        t.entry["wait"].discard(t.n)
+        await _tell_fix(t, t.state, text=_stt_clean(text.replace(JUDGE_UNHEARD, STT_UNHEARD)).strip(),
+                        raw=re.sub(r"\s+", " ", _stt_clean(t.raw)).strip(), model=model)
+
+    async def _relisten_settle(limit: float) -> None:
+        """다시 듣는 중인 것이 있으면 잠깐 기다린다 — 분석·도움말·점수가 고친 글을 읽게."""
+        if rl["tasks"]:
+            await asyncio.wait(set(rl["tasks"]), timeout=limit)
+
+    async def _user_says(shown: str) -> None:
+        """받아쓴 조각 하나를 대화록과 말풍선으로. 다른 나라 글자가 보이면 감추고 다시 듣는다."""
+        t = rl["turn"]
+        if rl["prev"] is not None and t.open and time.time() - t.at < TURN_CROSS_S:
+            t = rl["prev"]                                  # 방금 다시 눌렀다 — 이 글은 아직 앞 차례의 것이다(받아쓰기는 말보다 늦다)
+        if t is not None:
+            t.raw += shown
+            if not t.state and _foreign_kind(t.raw) == "script" and _relisten_can(t):
+                await _relisten_begin(t)
+            if t.state:                                     # 벌써 다시 듣기로 한 차례 — 틀린 글자는 보이지 않는다
+                if not fix_on:                              # (옛 화면에는 예전처럼 들린 대로)
+                    await websocket.send_text(json.dumps({"type": "user_text", "text": shown}))
+                if t.bad is not None:                       # 다시 듣기가 벌써 헛일로 끝났다 — 뒤에 온 말까지 버리지는 않는다
+                    await _relisten_miss(t)
+                return
+        late = t is not None and t.entry is None and t.pos is not None and t.pos < len(convo)
+        add_frag("user", shown, t)
+        await websocket.send_text(json.dumps({"type": "user_text", "text": shown,
+                                              **({"turn": t.n} if t is not None else {}), **({"late": True} if late else {})}))
+        slip["buf"] += shown                                # ★ v170 — 높임법 넛지
+        if slip["ai_on"] or t is not rl["turn"]:            # 호아랑이 벌써 말을 시작했다 — 끝 조각이 늦게 왔다
+            await _latin_check(t)
+            _slip_arm()
+
+    async def _latin_check(t=None) -> None:
+        """말이 끝났다 — 뜻 모를 로마자로만 적혔나 본다(「OK 그럼…」처럼 로마자로 시작하는 말이 있어 끝나고 본다)."""
+        t = t or rl["turn"]
+        if t is not None and not t.state and not t.open and _foreign_kind(t.raw) == "latin" and _relisten_can(t):
+            await _relisten_begin(t)
 
     def _user_turns() -> int:
         return sum(1 for m in convo if m["role"] == "user")
@@ -5387,6 +6197,86 @@ async def _handle_session(websocket: WebSocket):
         except Exception as e:
             # 주입에 실패해도 대화는 그대로 굴러가야 한다 (초기 시스템 프롬프트가 남아 있음)
             print(f"[IDC] 비계 주입 실패(무시): {e}")
+
+    # ── ★ v170 — 높임법 넛지 ────────────────────────────────────────
+    #   want = 이 대화에서 학습자가 쓰기로 한 말투(페이더가 정한다). 도움말의 말투와 같은 값이다.
+    want_level = ("banmal" if rp_style == "banmal" else
+                  "polite" if rp_style == "polite" else _speech_of(d, p))
+    slip = {"buf": "", "said": "", "ai": "", "ai_on": False, "talking": False, "task": None,   # 받아쓴 말 · 호아랑의 말 · 누가 말하는 중인가
+            "n": 0, "turn": -99, "seen": 0, "seen_turn": -1}                 # 알린 수와 그 차례 · 어긴 수와 그 차례
+
+    async def _slip_tell(why: str) -> None:
+        """호아랑이 옆에서 나와 「이렇게 끝내 보세요」라고 알린다(화면 층 — 배역의 말이 아니다)."""
+        turns, gap = _user_turns(), SLIP_GAP.get(scaf_level, 99) + max(0, slip["n"] - 1)
+        if slip["seen_turn"] != turns:                 # 어긴 차례는 알리든 안 알리든 센다(연구 자료)
+            slip.update(seen=slip["seen"] + 1, seen_turn=turns)
+        if scaf_level <= 0 or slip["n"] >= SLIP_MAX.get(scaf_level, 0) or turns - slip["turn"] < gap:
+            print(f"[말투] 거름 — {why} · 페이더 {scaf_level} · 알린 수 {slip['n']} · 간격 {turns - slip['turn']}/{gap}")
+            return
+        slip.update(n=slip["n"] + 1, turn=turns)
+        idc_state["intv_at"] = time.time()             # 요소 넛지와 겹쳐 뜨지 않게 — 그쪽의 「초 바닥」을 같이 쓴다
+        _slip_dx["sent"] += 1
+        try:
+            await websocket.send_text(json.dumps({"type": "style_slip", "want": want_level}))
+            print(f"[말투] 알림 {slip['n']}회 — {why} · 써야 할 말투 {LV_SHORT[want_level]}")
+        except Exception as e:
+            print(f"[말투] 전송 실패(무시): {e}")
+
+    async def _slip_check(delay: float = 0.9) -> None:
+        """학습자의 말이 끝났다 — 정한 말투를 어겼나 본다. 받아쓰기의 끝 조각이 늦게 올 수 있어 한 박자 기다린다."""
+        if delay:
+            await asyncio.sleep(delay)
+        slip["task"] = None
+        said, slip["buf"] = slip["buf"].strip(), ""
+        if not said:
+            return
+        slip["said"] += said
+        got = _speech_slip(said, want_level)
+        if not got:
+            return
+        _slip_dx["turns"] += 1
+        if got == "slip":
+            _slip_dx["slip"] += 1
+            await _slip_tell("말끝이 어긋남")
+
+    def _slip_arm(delay: float = 0.9) -> None:
+        if slip["task"]:
+            slip["task"].cancel()
+        slip["task"] = asyncio.create_task(_slip_check(delay)) if slip["buf"].strip() else None
+
+    len_state = {"warned": 0}
+
+    async def _turn_len_watch() -> None:
+        """★ v170 — 방금 호아랑의 말이 최대 문장 수를 넘었나 세고, 넘었으면 다음 차례부터 줄이게 한다.
+
+        소리는 이미 나갔으므로 되돌릴 수 없다. 가운데서 끊으면 말이 토막 나 더 나쁘다.
+        그래서 **다음 차례를 고친다.** 한 판에 세 번까지만 — 자꾸 이르면 말이 딱딱해진다.
+        end_of_turn=False 라서 이 지시만으로는 호아랑이 말하지 않는다(send_idc_nudge 와 같은 길).
+        """
+        last = convo[-1] if convo and convo[-1]["role"] == "ai" else None
+        if last is None:
+            return
+        n = _sentence_count(last["text"])
+        _len_dx["turns"] += 1
+        _len_dx["max"] = max(_len_dx["max"], n)
+        if n <= LV_N_SENT:
+            return
+        _len_dx["over"] += 1
+        _len_dx["last"] = f"{n}문장"                    # 호아랑의 말에는 학습자 이름이 섞인다 — 수만 적는다
+        print(f"[길이] {n}문장 — 상한 {LV_N_SENT}문장을 넘음")
+        sess = live["session"]
+        if sess is None or len_state["warned"] >= 3:
+            return
+        len_state["warned"] += 1
+        try:
+            await sess.send(
+                input=("[교사 지시 — 소리 내어 읽지 말 것. 이 내용을 학습자에게 언급하지도 말 것] "
+                       f"방금 네 말은 {n}문장이었다. 너무 길다. 한 번에 하는 말은 최대 {LV_N_SENT}문장이다. "
+                       "다음 차례부터 꼭 지켜라. 할 말이 남으면 학습자가 물을 때 한다."),
+                end_of_turn=False,
+            )
+        except Exception as e:
+            print(f"[길이] 알림 실패(무시): {e}")
 
     async def send_teach_intervention(qid: str) -> None:
         """교육적 개입 — 호아랑이 잠깐 극 밖으로 나와 '지금이 그 자리'라고 알린다.
@@ -5485,8 +6375,50 @@ async def _handle_session(websocket: WebSocket):
             return "close"
         return "mid"
 
-    def _fit_intervention() -> str:
-        """지금 이 자리에 **맞는** 개입을 고른다.
+    def _hard_words(text: str) -> bool:
+        """어려운 말이 섞였나 — 뜻은 못 읽어도 **모양**은 읽을 수 있다.
+
+        ★★ v170 — 여기가 「쉬운 말로 해 줄래?」가 엉뚱한 데서 나온 뿌리였다.
+          · 「화가·화를·성이」를 글자로 찾아서 「영화를」「전화가」가 어려운 말이 됐다.
+          · 네 글자 이름씨면 다 어렵다고 보아 「지하철역」「고등학교」가 걸렸다.
+          · 「오십시오」의 「오」를 끝맺는 꼴로 안 보아 「어서 오십시오」가 걸렸다.
+          이제 조사를 떼고 남은 낱말의 **꼬리**로 보고, 긴 이름씨는 다섯 글자부터 보며,
+          초급 낱말과 셈말은 뺀다. 덜 잡는 쪽으로 기운다 — 잘못 잡으면 엉뚱한 말을 권하지만,
+          못 잡으면 다른 표지가 받아 준다.
+        """
+        tail = ("제도", "규정", "절차", "조건", "기준", "방침", "사항", "여부", "적용", "처리", "가능성",
+                "적인", "확인서", "신청서", "계약서", "증명서", "설명서", "보고서", "서류")
+        easy = {"아르바이트", "엘리베이터", "에스컬레이터", "아이스크림", "아메리카노", "오렌지주스",
+                "크리스마스", "인스타그램", "버스정류장", "지하철역", "김치볶음밥", "순두부찌개",
+                "초등학생", "고등학생", "외국인등록증", "텔레비전", "샌드위치", "스파게티"}
+        ends = ("요", "다", "까", "죠", "네", "게", "서", "고", "며", "지", "오", "나", "던", "면",
+                "야", "어", "아", "음", "데", "만", "잖", "군", "걸", "래", "자", "니", "라", "든", "동안")
+        for tok in re.split(r"[\s,.!?~…\"'「」]+", text or ""):
+            core = re.sub(r"(?:께서|에서|에게|한테|까지|부터|으로|로|처럼|보다|하고|이랑|마다|밖에)*"
+                          r"(?:은|는|이|가|을|를|도|만|의|에|와|과)?$", "", tok, count=1)
+            if not core or not all("\uac00" <= c <= "\ud7a3" for c in core):
+                continue
+            if len(core) >= 2 and core.endswith(tail):
+                return True
+            if len(core) >= 3 and core.endswith("적"):          # 개인적(으로) · 구체적(인)
+                return True
+            if (len(core) >= 5 and core not in easy and not core.endswith(ends)
+                    and not re.search(r"[하되있없었았겠시드]", core[-3:])
+                    and not re.fullmatch(r"[일이삼사오육칠팔구십백천만억영공년월시분원]+", core)):
+                return True
+        return False
+
+    def _lost_signs(last_me: str) -> bool:
+        """학습자가 못 알아들은 흔적이 있나 — 학습자의 마지막 말만 본다."""
+        t = (last_me or "").strip()
+        if re.match(r"(?:네|예|응|어|뭐|에)\?", t):          # 「네?」「응?」
+            return True
+        return any(w in t for w in ("뭐라고", "무슨 말", "무슨 뜻", "못 들", "못 알아", "이해가 안", "이해 안",
+                                    "이해 못", "말이 어려", "너무 빨", "천천히", "다시 말", "다시 한번 말",
+                                    "다시 한 번 말", "쉽게 말", "쉬운 말"))
+
+    def _fit_list() -> list:
+        """지금 이 자리에 **맞는** 개입을 앞세울 차례대로 늘어놓는다(맨 앞이 가장 알맞다).
 
         ── v114에서 무엇이 잘못돼 있었나 ──
         퀘스트는 28개인데 이 함수가 고를 수 있는 것은 **여섯 개뿐**이었다.
@@ -5519,11 +6451,18 @@ async def _handle_session(websocket: WebSocket):
         # ★ v160 — 지금이 목적 대화인가 잡담인가. 계획이 있으면 목적 대화다.
         is_task = bool(rp_plan)
 
+        # ★ v170 — 인사만 나눈 자리에서 「쉬운 말로 해 달라」「무슨 뜻이냐」를 권하지 않는다.
+        #   못 알아들은 흔적이 있을 때만 연다. (고치는 말은 고칠 것이 있을 때 하는 말이다)
+        calm_open = (phase == "open" and not _lost_signs(last_me))
+        FIX_TALK = {"qAskEasy", "qAskSlow", "qAskAgain", "qParaphrase", "qCheckUnd", "qNative"}
+
         def ok(qid: str) -> bool:
             if qid in idc_state["intv_ids"] or qid in rp_progress["quests"]:
                 return False
             if qid in PHASE_BAN.get(phase, ()):
                 return False        # 이 자리에서 할 말이 아니다
+            if calm_open and qid in FIX_TALK:
+                return False
             if qid in INTV_EXCLUDE:
                 return False        # 챗봇이 먼저 시킬 일이 아니다
             # ★ 잡담에는 용건도 협상도 없다. 시켜 봐야 학습자가 쓸 수 없다.
@@ -5551,28 +6490,8 @@ async def _handle_session(websocket: WebSocket):
         long_me      = len(last_me) >= 40          # 내가 길게 말했다 → 알아들었나 확인할 자리
         turns        = len(me)
 
-        # 어려운 말이 나왔나 — 뜻은 못 읽어도 **모양**은 읽을 수 있다.
-        #   ㄱ) 네 글자 이상 붙어 있는 낱말은 대개 한자어 합성어다(예: 환불규정, 예약확인서)
-        #   ㄴ) 한자어에 잘 붙는 꼬리(–적·–성·–화·–력·–제도…)가 보인다
-        _HARD_TAIL = ("적으로", "적인", "성이", "성을", "화를", "화가", "력이", "력을",
-                      "제도", "규정", "절차", "조건", "기준", "방침", "사항", "여부")
-        # ★ 「네 글자 이상이면 어려운 말」로 잡았더니 「힘들어요」「그렇군요」「먹었어요」가
-        #   죄다 걸렸다. 한국어는 **용언이 활용하면서 길어진다.** 길이만으로는 못 가른다.
-        #   그래서 조사를 떼고 남은 것이 **용언 어미로 끝나지 않을 때**만 낱말로 본다.
-        #   덜 잡는 쪽으로 기운다 — 잘못 잡으면 엉뚱한 넛지가 나가지만,
-        #   못 잡으면 다른 표지가 대신 받아 준다.
-        _VERB_END = ("요", "다", "까", "죠", "네", "게", "서", "고", "며", "지",
-                     "야", "어", "아", "음", "데", "만", "잖", "군", "걸", "래")
-        def _hard(text: str) -> bool:
-            if any(w in text for w in _HARD_TAIL):
-                return True
-            for tok in re.split(r"[\s,.!?~…]+", text):
-                core = re.sub(r"(은|는|이|가|을|를|에|에서|으로|로|와|과|도|만|의)$", "", tok)
-                if (len(core) >= 4 and not core.endswith(_VERB_END)
-                        and all("\uac00" <= c <= "\ud7a3" for c in core)):
-                    return True
-            return False
-        hard_ai = _hard(last_ai)
+        # 어려운 말이 나왔나 (★ v170 — 판정은 _hard_words 가 한다)
+        hard_ai = _hard_words(last_ai)
 
         # 감정이 실린 말인가 → 공감할 자리. 이야기인가 → 더 듣고 싶다고 할 자리.
         _FEEL = ("힘들", "속상", "슬프", "기쁘", "걱정", "화가", "아쉽", "다행",
@@ -5703,14 +6622,12 @@ async def _handle_session(websocket: WebSocket):
         # ── ③ 후보 가운데 가장 덜 해 본 요소의 것 ────────────────
         counts = idc_state.get("counts", {})
 
-        def _pick(layer: list[list[str]]) -> str:
+        def _order(layer: list[list[str]]) -> list:
             cand: list[str] = []
             for b in layer:
                 for qid in b:
                     if qid not in cand and ok(qid):
                         cand.append(qid)
-            if not cand:
-                return ""
             def _rank(qid: str):
                 q = next((x for x in QUEST_LLM if x["id"] == qid), None)
                 el = q["el"] if q else ""
@@ -5721,9 +6638,15 @@ async def _handle_session(websocket: WebSocket):
                 #   맞는 자리들 가운데 고른 것을 앞세울 뿐이다.
                 return (0 if el in focus_els else 1,
                         counts.get(el, 0), cand.index(qid))
-            return min(cand, key=_rank)
+            return sorted(cand, key=_rank)
 
-        return _pick(tight) or _pick(loose)
+        first = _order(tight)
+        return first + [x for x in _order(loose) if x not in first]
+
+    def _fit_intervention() -> str:
+        """지금 이 자리에 가장 맞는 개입 하나. 없으면 빈 문자열."""
+        got = _fit_list()
+        return got[0] if got else ""
 
     def _intv_overdue() -> bool:
         """바닥에 닿았나 — 이만큼의 차례가 지나도록 한 번도 안 나왔는가."""
@@ -5762,13 +6685,15 @@ async def _handle_session(websocket: WebSocket):
     async def run_analysis(final: bool = False):
         """대화 로그를 보고 어떤 기능단계가 충족됐는지 판정 → 진행률 갱신·전송.
         릴레이(오디오)와 별개의 백그라운드 태스크로 돌며 이벤트루프를 막지 않는다."""
+        if not final:                              # ★ v170 — 다시 듣는 중이면 고친 글을 읽는다
+            await _relisten_settle(2.5)            #   (끝내기는 send_final_score 가 벌써 기다렸다. 여기서 또 기다리면 그 틈에 다른 분석이 끼어들어 마지막 분석을 놓친다)
         if rp_progress["running"]:
             return
         if not final:
             # 디바운스: 새 내용이 없거나 6초 안 지났으면 건너뜀
-            if len(convo) <= rp_progress["last_len"] or time.time() - rp_progress["last_at"] < 6:
+            if not _new_lines() or time.time() - rp_progress["last_at"] < 6:
                 return
-        elif len(convo) == rp_progress["last_len"]:
+        elif not _new_lines(True):
             return  # 최종 분석도 새 내용 없으면 호출 생략 (마지막 결과 재사용)
         if not convo:
             return
@@ -5781,7 +6706,7 @@ async def _handle_session(websocket: WebSocket):
             # 특히 존댓말(맥락·정체성)이나 차례 관리처럼 매 차례 잡히는 요소가 먼저 망가진다.
             # 규칙(3회면 자율) 자체는 옳다. 고칠 것은 '한 번을 한 번으로 세는 일'뿐이다.
             # 기능 단계·대화 유형은 전체 맥락이 필요하므로 기록은 그대로 두고 표시만 넣는다.
-            _seen = rp_progress["last_len"]        # 지난 분석까지 본 조각 수
+            _news = _new_lines(final)              # ★ v170 — 아직 안 읽은 것. 답을 받으면 읽었다고 표시한다
 
             def _fmt(m):
                 if rp_plan:
@@ -5801,7 +6726,7 @@ async def _handle_session(websocket: WebSocket):
                 지시로 막으려 했으나 미덥지 않아, 아예 블록을 갈랐다.
                 """
                 full = [_fmt(m) for m in convo[-60:] if m["text"].strip()]
-                fresh = [_fmt(m) for m in convo[_seen:] if m["text"].strip()]
+                fresh = [_fmt({**m, "text": x}) for m, _, x in _news]
                 return "\n".join(full), "\n".join(fresh)
 
             transcript, fresh_txt = _make_transcript()
@@ -5903,6 +6828,11 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             data = await _gen_json(prompt, timeout_s=15.0)
             pending_intv = ""
             if isinstance(data, dict):
+                for m, ns, _ in _news:             # 답을 못 받았으면 표시하지 않는다 — 다음 분석이 다시 읽는다
+                    if ns is None:
+                        m["seen"] = True
+                    else:
+                        m["seen"].update(ns)
                 for i in data.get("done") or []:
                     try:
                         idx = int(i)
@@ -5952,7 +6882,6 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             else:
                 pct = round(100 * len(rp_progress["done"]) / rp_progress["total"]) if rp_progress["total"] else 0
             rp_progress["percent"] = max(pct, rp_progress["percent"])  # 단조 증가
-            rp_progress["last_len"] = len(convo)
             rp_progress["last_at"] = time.time()
             await websocket.send_text(json.dumps(_progress_payload()))
             print(f"[상황극] 진행률 {rp_progress['percent']}% — 충족 {sorted(rp_progress['done'])}/{rp_progress['total']}")
@@ -6006,6 +6935,14 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
 
         ★ v166 — again=True 는 학습자가 펴 둔 도움말을 **다시 누른** 것이다.
           재워 둔 것을 돌려주지 않고, 이 차례에 이미 보여 준 것과 다른 제안을 새로 만든다.
+
+        ★★ v170 — **맥락이 먼저고 요소는 나중이다.**
+          v121부터 「무엇보다 먼저 이 요소를 담아라 · 연습시킬 것이 먼저다」라고 시켰다. 그래서
+          인사만 나눈 자리에서 「저기요, 실례합니다. 어, 그게 무슨 뜻이야? 좀 쉬운 말로 해 줄래?」가
+          나왔다. 이제 순서를 뒤집는다 —
+            ① 상대의 말에 맞는 대답  ② 대화의 목적  ③ 한 제안에 한 가지 일
+            ④ 요소는 **후보를 몇 개 보여 주고 어울리는 것이 있을 때만** 하나 담게 한다.
+          만들어진 제안은 _hint_flaw 로 보고, 탈이 있으면 까닭을 알려 주고 한 번 다시 만든다.
         """
         if hint_state["running"]:
             return
@@ -6025,41 +6962,56 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             transcript = "\n".join(
                 f"{_me_tag if m['role'] == 'user' else _you_tag}: {m['text'].strip()}"
                 for m in convo[-12:] if m["text"].strip()) or "(아직 대화 없음)"
+            if "[잘 안 들림]" in transcript:           # ★ v170 — 다시 들어도 못 적은 자리
+                transcript += ("\n(※ [잘 안 들림]은 학습자가 한국어로 말했지만 글로 적히지 않은 자리다. "
+                               "학습자가 못 들었다는 뜻이 아니다. 상대가 뭐라고 대답했는지 보고 짐작하라)")
             # ★ 무엇에 대한 대답인지가 먼저다. 단계에서 연습한 표현을 먼저 놓으면
             #   상대가 방금 무슨 말을 했든 그 표현이 나온다(v96까지 그랬다).
             last_ai = next((m["text"].strip() for m in reversed(convo)
                             if m["role"] == "ai" and m["text"].strip()), "")
+            last_me = next((m["text"].strip() for m in reversed(convo)
+                            if m["role"] == "user" and m["text"].strip()), "")
             if rp_plan:
-                unmet = [i for i in range(len(rp_plan["stages"])) if i not in rp_progress["done"]]
-                idx = unmet[0] if unmet else len(rp_plan["stages"]) - 1
-                st = rp_plan["stages"][idx]
-                practiced = " / ".join(
-                    (e.get("text", "") if isinstance(e, dict) else str(e))
-                    for e in (st.get("expressions") or []))
+                _stgs = rp_plan["stages"]
+                unmet = [i for i in range(len(_stgs)) if i not in rp_progress["done"]]
+                idx = unmet[0] if unmet else len(_stgs) - 1
+                st = _stgs[idx]
                 title = st["name"]
-                fallback = [(e.get("text", "") if isinstance(e, dict) else str(e))
-                            for e in (st.get("expressions") or [])][:1]
-                head = (f"한국어 학습자가 음성 상황극 중이다. 잠시 막혀서 도움을 요청했다.\n"
+                fallback = [_best_practiced(_stgs, idx, last_ai)]
+                # ★ v170 — 한 단계만 주지 않고 **단계 전체와 모범 대화 몇 줄**을 준다.
+                #   단계 판정은 한 박자 늦다. 한 단계만 주면 상대가 벌써 용건을 물었는데도
+                #   모델은 「인사」 단계의 말을 만든다.
+                _map = "\n".join(
+                    f"  {'✓' if i in rp_progress['done'] else ('▶' if i == idx else '·')} "
+                    f"{i + 1}. {x['name']} — {x['desc']}" for i, x in enumerate(_stgs))
+                _near = [l for l in (rp_plan.get("script") or [])
+                         if idx <= _clamp_int(l.get("stage"), 0, 9, 0) <= idx + 1][:8]
+                _model = "\n".join(
+                    f"  {'학습자' if l.get('speaker') == 'user' else '상대'}: {l.get('text', '')}" for l in _near)
+                _said = " / ".join(
+                    (e.get("text", "") if isinstance(e, dict) else str(e))
+                    for x in _stgs[idx:idx + 2] for e in (x.get("expressions") or []))
+                head = (f"한국어 학습자가 음성 상황극 중이다. 무슨 말을 할지 몰라 도움을 청했다.\n"
                         f"- 학습자 역할: {rp_plan['user_role']} / 상대(챗봇) 역할: {rp_plan['ai_role']}\n"
-                        f"- 과업 목적: {rp_plan['goal_ko']} / 장소: {rp_plan['place_ko']}\n"
-                        f"- 밟아 가는 기능단계(참고): {st['name']} — {st['desc']}\n"
-                        f"- 그 단계에서 연습한 표현(참고): {practiced or '(없음)'}")
-                extra = ("- ★ 연습한 표현은 참고일 뿐이다. 상대가 방금 한 말과 맞지 않으면 쓰지 마라.\n"
-                         "- 맞는다면 그 표현을 살리되, 상대의 말에 맞게 고쳐서 내라.")
+                        f"- 대화의 목적: {rp_plan['goal_ko']} / 장소: {rp_plan['place_ko']}\n"
+                        f"- 대화의 단계 (✓ 지남 · ▶ 지금쯤 · 최근 대화를 보고 이미 지났으면 다음 단계로 보라)\n{_map}\n"
+                        + (f"- 이 자리의 모범 대화(참고)\n{_model}\n" if _model else "")
+                        + f"- 연습한 표현(참고): {_said or '(없음)'}")
+                goal_line = "대화의 목적을 **한 걸음 나아가게** 하는 말이면 더 좋다."
+                extra = ("- 모범 대화와 연습한 표현은 참고일 뿐이다. 상대가 방금 한 말에 맞으면 살려 쓰고, "
+                         "맞지 않으면 쓰지 마라.")
             else:
-                # 자유 대화 — 과업도 단계도 없다. 지금 학습자에게 가장 필요한 요소를 축으로 삼는다.
+                # 자유 대화 — 과업도 단계도 없다. 지금 이야기가 축이다.
                 need = sorted(
                     (e for e in IDC_TRAINABLE
                      if idc_state["levels"].get(e["key"], IDC_LEVEL_MODEL) > IDC_LEVEL_SOLO),
-                    key=lambda e: idc_state["counts"].get(e["key"], 0))[:2]
-                focus = " / ".join(f"{e['name']}({e['sub']})" for e in need) or "자연스러운 대화 잇기"
+                    key=lambda e: idc_state["counts"].get(e["key"], 0))[:1]
                 title = need[0]["name"] if need else ""
                 fallback = []
-                head = ("한국어 학습자가 챗봇 「호아랑」과 자유 대화 중이다. 잠시 막혀서 도움을 요청했다.\n"
-                        "- 학습자 역할: 학습자 자신 / 상대(챗봇) 역할: 호아랑\n"
-                        f"- 지금 이 학습자에게 필요한 상호작용: {focus}")
-                extra = ("- 위 상호작용이 자연스럽게 실현되는 발화면 더 좋다. "
-                         "다만 억지로 끼워 맞추지 말고, 흐름에 맞는 말을 우선하라.")
+                head = ("한국어 학습자가 챗봇 「호아랑」과 자유 대화 중이다. 무슨 말을 할지 몰라 도움을 청했다.\n"
+                        "- 학습자 역할: 학습자 자신 / 상대(챗봇) 역할: 호아랑")
+                goal_line = "지금 하던 이야기를 **한 걸음 더 나아가게** 하는 말이면 더 좋다."
+                extra = "- 지금 이야기와 상관없는 말을 새로 꺼내지 마라."
 
             # ★★ v146 — 「누가 누구에게 하는 말인가」를 못 박는다.
             #   증상: 호아랑이 「나모니님은 더운 날씨를 좋아하십니까?」라고 묻자
@@ -6086,8 +7038,7 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
             # ★ v118까지 도움말 프롬프트에는 화계가 **한 글자도** 없었다.
             #   화면은 「~습니다/습니까?로 아주 공손하게」라 일러 주는데
             #   도움말은 「네, 30분 정도는 괜찮아요」로 나왔다 — 학습자가 그대로 읽는다.
-            _mine = ("banmal" if rp_style == "banmal" else
-                     "polite" if rp_style == "polite" else _speech_of(d, p))
+            _mine = want_level                       # ★ v170 — 높임법 넛지와 같은 값
             speech_line = (f"[★ 화계 — 반드시 지켜라]\n"
                            f"학습자는 {LV_KO[_mine]}. 제안은 이 화계로 쓴다.\n"
                            + ("★ 합쇼체다. '-요'로 끝내지 마라. "
@@ -6095,37 +7046,59 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
                               "「누구세요?」가 아니라 「누구십니까?」다.\n"
                               if _mine == "formal" else ""))
             # ══ 도와주기 페이더가 **도움말에도** 걸린다 (v121) ══════════════
-            #   ★ 생각을 바꿨다. 예전에는 페이더가 「넛지를 얼마나 던질까」만 정했고,
-            #     도움말은 늘 기능 단계와 맥락만 봤다. 그래서 넛지로 알린 것과
-            #     도움말이 주는 말이 따로 놀았다.
-            #     이제 페이더는 **도움말의 두 제안에 상호작용 요소를 얼마나 자주 실을까**를 정한다.
-            #       0 끔    — 기능 단계 + 맥락. 요소는 얹지 않는다.
+            #   페이더는 도움말에 상호작용 요소를 얼마나 자주 실을까를 정한다.
+            #       0 끔    — 맥락만 본다. 요소는 얹지 않는다.
             #       1 적게  — 넛지가 방금 알린 것이 있을 때만 얹는다.
-            #       2 보통  — 넛지가 없어도 맥락에 맞는 요소를 골라 얹는다(자율 요소는 아낀다).
-            #       3 많이  — 자율에 이른 요소까지 골라 늘 얹는다.
-            #     (2와 3의 차이는 _fit_intervention 이 이미 눈금을 보고 가른다)
-            focus_line = ""
-            _q = None
+            #       2 보통  — 넛지가 없어도 이 자리에 맞는 후보를 보여 준다(자율 요소는 아낀다).
+            #       3 많이  — 자율에 이른 요소까지 후보에 넣는다.
+            #     (2와 3의 차이는 _fit_list 가 이미 눈금을 보고 가른다)
+            #   ★★ v170 — 하나를 정해 「이것을 담아라」 하지 않는다. **후보를 보여 주고 모델이 고른다.**
+            #     서버는 말의 모양만 보고 자리를 짐작한다. 뜻을 읽는 것은 모델이다.
+            #     맞는 것이 없으면 담지 않는 것이 옳다.
+            _turns = _user_turns()
+            _nudged = None                                  # 화면이 방금 권한 것
+            _cands = []                                     # 어울리면 담을 후보
             if scaf_level >= 1:
                 _fc = idc_state.get("hint_focus")
                 if _fc and _user_turns() - _fc.get("turn", 0) <= 3:
-                    _q = next((x for x in QUEST_LLM if x["id"] == _fc["qid"]), None)
+                    _nudged = next((x for x in QUEST_LLM if x["id"] == _fc["qid"]), None)
                     idc_state["hint_focus"] = None      # 한 번만 쓴다
                 elif scaf_level >= 2:
-                    _qid = _fit_intervention()          # 넛지가 없어도 맥락에 맞는 것을 고른다
-                    _q = next((x for x in QUEST_LLM if x["id"] == _qid), None)
-            if _q:
-                _eg = FOCUS_EG.get(_q["id"], "")
-                _egline = ("   " + _eg.replace("{n}", native or "학습자의 모국어") + "\n") if _eg else ""
+                    # 넛지가 없어도 이 자리에 맞는 것을 셋까지 — 앞에 있을수록 더 알맞다.
+                    # ★ 첫마디에는 얹지 않는다. 말을 여는 것만으로 충분한 자리다
+                    #   (화면에서 탈이 난 자리가 바로 여기였다).
+                    _cands = [] if _turns < 1 else [
+                        next(x for x in QUEST_LLM if x["id"] == i) for i in _fit_list()[:3]]
+            _lost = _lost_signs(last_me)
+            # 되묻는 말(다시·천천히·쉽게)을 내도 되는 자리인가
+            _heavy = _turns >= 1 and (_hard_words(last_ai) or len(last_ai) >= 80)   # 어렵거나 한꺼번에 길었다
+            may_ask = bool(_lost or _heavy or (_nudged and _nudged["id"] in _ASK_QID))
+            if not may_ask:                                 # 후보로 보여 주고 아래에서 물리면 앞뒤가 안 맞는다
+                _cands = [x for x in _cands if x["id"] not in _ASK_QID]
+            _eg = lambda x: (FOCUS_EG.get(x["id"]) or x["desc"]).replace("{n}", native or "학습자의 모국어")
+            focus_line = ""
+            if _nudged:
                 focus_line = (
-                    "[★★★ 무엇보다 먼저 — 제안에 이것을 담아라 ★★★]\n"
-                    f"이번에 연습시킬 것: **{_q['desc']}**\n"
-                    f"{_egline}"
-                    "→ 제안은 그것이 **실제로 실현된 발화**여야 한다. 딴 말이면 안 된다.\n"
-                    "→ 상대가 방금 한 말에 자연스럽게 얹어라. 다만 **연습시킬 것이 먼저다** — "
-                    "한 발화로 안 되면 앞뒤에 한두 마디를 더 붙여서라도 담아라.\n"
-                    "→ 지금 맥락에서 도저히 말이 안 되는 때에만 이 지시를 접어라.\n")
-                print(f"[도움말] 요소 싣기 — {_q['id']}({_q['el']}) · 페이더 {scaf_level}")
+                    "[화면이 방금 학습자에게 권한 것]\n"
+                    f"- {_nudged['id']}: {_eg(_nudged)}\n"
+                    "→ 되도록 제안에 이것을 담아라. 다만 **상대가 방금 한 말에 맞는 대답**이어야 한다.\n"
+                    "→ 지금 맥락에서 말이 안 되면 이 지시를 접어라. 억지로 이어 붙이지 마라.\n")
+            elif _cands:
+                focus_line = (
+                    "[여유가 있으면 — 연습하기 좋은 것]\n"
+                    + "\n".join(f"- {x['id']}: {_eg(x)}" for x in _cands) + "\n"
+                    "→ 지금 자리에 **저절로 어울리는 것이 있을 때만** 하나를 담아라. 하나도 안 맞으면 담지 마라.\n"
+                    "→ 억지로 이어 붙인 말은 도움이 아니라 방해다.\n")
+            if focus_line:
+                print(f"[도움말] 요소 싣기 — {[x['id'] for x in ([_nudged] if _nudged else _cands)]}"
+                      f" · 페이더 {scaf_level}")
+            opened_line = ("지금은 학습자가 처음 말을 여는 자리다. 부르는 말 뒤에 용건을 바로 붙여라." if not last_ai else
+                           "상대가 먼저 말을 걸었다. 인사는 짧게 하거나 건너뛰고 **대답이나 용건**을 말하라." if _turns < 1 else
+                           "벌써 말을 나누는 중이다. 「저기요」「실례합니다」「안녕하세요」로 다시 시작하지 마라.")
+            lost_line = ("학습자가 못 알아들은 듯하다. 되물어도 좋다 — 모르는 낱말이나 못 들은 곳을 짚어서." if _lost else
+                         "화면이 방금 그것을 권했다. 담아도 좋다." if _nudged and _nudged["id"] in _ASK_QID else
+                         "상대의 말이 길거나 어려운 낱말이 있다. 꼭 필요할 때만 내라." if may_ask else
+                         "지금은 그런 흔적이 없다. **내지 마라.**")
             # ★ v165 — 제안 아래에 붙일 화면 언어 번역(화면 언어가 한국어면 비운다)
             tr_line = (f"- tr: 그 제안의 {native} 번역. 학습자가 뜻을 알 수 있게 자연스럽게 옮겨라. "
                        f"설명이나 괄호 주석은 붙이지 마라." if native
@@ -6138,10 +7111,13 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
                               + "\n".join(f"- {h}" for h in hint_seen["items"][-4:])
                               + "\n→ 이것과 **다른** 제안을 하나 내라. 뜻이나 말을 이어 가는 방식이 달라야 한다. "
                                 "낱말 몇 개만 바꾼 것은 안 된다.\n")
-            prompt = f"""{focus_line}{head}
+            def _ask_text(focus: str, note: str = "") -> str:
+                return f"""{head}
 
 {who_line}
 {speech_line}
+{IDIOM_RULE}
+
 [최근 대화]
 {transcript}
 
@@ -6150,45 +7126,71 @@ JSON만 출력: {{"done":[번호,...],"idc":["key",...],"quest":["id",...],"abc"
 {avoid_line}
 학습자가 '지금 자기 차례에' 말하면 자연스러운 한국어 발화를 **정확히 1개** 제안하라.
 지금 이 자리에 가장 알맞은 것 하나다.
-- ★ 무엇보다 위 「상대가 방금 한 말」에 대한 대답으로 자연스러워야 한다.
-  상대가 물었으면 답이 되고, 제안했으면 받거나 거절이 되어야 한다.
 
-★★★ 가장 중요한 규칙 — 대화를 '이어 가는' 말이어야 한다 ★★★
-이 도움말은 학습자가 **막혔을 때** 부르는 것이다. 대화를 닫아 버리는 말을 주면
-학습자는 도움을 받고도 다시 막힌다. 그것은 돕는 것이 아니라 끝내는 것이다.
-- **금지** — 한 마디로 끝나 상대가 더 할 말이 없어지는 발화.
-    "아니, 없어." / "음, 없어." / "네." / "몰라요." / "괜찮아요." / "그렇구나."
-- **반드시** 뒤에 무언가를 붙여라. 아래 중 하나 이상이 들어가야 한다.
-    ① 이유·설명   ② 되묻기    ③ 새로운 이야깃거리    ④ 조건·부탁
-- 이렇게 바꿔라.
-    "아니, 없어."      → "아, 그럼 이번엔 내가 하나 물어봐도 돼?"
-    "음, 없어."        → "지금은 잘 모르겠어. 너는 요즘 뭐가 제일 재미있어?"
-    "네."              → "네, 좋아요. 그런데 시간은 언제가 괜찮으세요?"
-    "몰라요."          → "그건 잘 모르겠어요. 혹시 다시 설명해 주실 수 있어요?"
+[★★ 무엇이 먼저인가 — 위에 있는 것이 이긴다]
+① 「상대가 방금 한 말」에 맞는 대답이어야 한다. 물었으면 답하고, 권했으면 받거나 거절한다.
+② {goal_line}
+③ **한 제안에는 한 가지 일만** 담는다. 서로 상관없는 말을 이어 붙이지 마라.
+   (인사하면서 뜻을 되묻는 말, 대답하다가 갑자기 다른 부탁을 하는 말은 안 된다)
+④ 인사·부르는 말은 처음 한 번뿐이다. {opened_line}
+⑤ 「다시·천천히·쉬운 말로 해 달라」「무슨 뜻이냐」는 학습자가 **정말 못 알아들었을 때만** 낸다.
+   {lost_line}
+
+{focus}
+[★ 대화를 '이어 가는' 말이어야 한다]
+학습자는 **막혔을 때** 이 도움말을 부른다. 대화를 닫는 말을 주면 다시 막힌다.
+- 「네.」「없어요.」「몰라요.」「괜찮아요.」처럼 한 마디로 끝나는 말은 **금지**다.
+- 짧은 대답이라면 **까닭 · 되묻기 · 이야깃거리 · 부탁** 가운데 하나를 뒤에 붙여라. 하나면 된다.
 {extra}
 - 국제 통용 표준 교육과정 {LV_CAP} 어휘·문법, 짧은 구어체로.
 - ★★ 제안은 **발화 세 개를 넘기지 마라.** 한 개나 두 개면 더 좋다.
   화면 칸이 좁아 길면 **말이 중간에서 잘린다.** 잘린 말은 따라 읽을 수 없다.
-  ※ 위에 연습시킬 것이 있으면 **그것이 이 세 발화 안에** 들어 있어야 한다.
-  나쁜 예) "오오, 그거 유명한 게임이잖아! 나중에 나도 좀 가르쳐줘! 나는 '용맹한 친구들'이라는 만화책 보는데, 진짜 재밌어! 막 어려운 상황 속에서도"
-           → 발화가 넷이고 마지막이 끊겼다.
-  좋은 예) "오, 그거 유명하잖아! 나도 좀 가르쳐줘."
+  ※ 연습할 것을 담는다면 **그것이 이 세 발화 안에** 들어 있어야 한다.
+- 처음부터 끝까지 **한 가지 말투**로만 쓴다.
 {tr_line}
-JSON만 출력: {{"hint":"","tr":""}}"""
+- el: 위 목록에서 골라 담은 것의 이름(예: qExpand). 담지 않았으면 빈 문자열.
+{note}
+JSON만 출력: {{"hint":"","tr":"","el":""}}"""
+            prompt = _ask_text(focus_line)
             # ★ 미리 만드는 길은 아무도 기다리지 않으므로 넉넉히 준다.
             #   누르고 나서 만드는 길만 화면 폴백(13초)보다 먼저 끝나야 한다.
+            _t0 = time.time()
             data = await _gen_json(prompt, timeout_s=(22.0 if prefetch else 9.0),
                                    temperature=(0.95 if again else 0.7))   # 다시 누르면 조금 더 다르게
             hint, tr = _hint_pick(data, native)
+            # ★★ v170 — 만든 말을 한 번 본다. 말투가 섞였거나, 처음 부르는 말을 되풀이했거나,
+            #   못 알아들은 흔적이 없는데 되묻는 말이면 **까닭을 알려 주고 한 번만 다시** 만든다.
+            #   (응답 자체가 없었으면 다시 부르지 않는다 — 한도 초과일 때 두 배로 태운다)
+            flaw = _hint_flaw(hint, _mine, _turns, may_ask) if isinstance(data, dict) else ""
+            if flaw:
+                _left = (24.0 if prefetch else 12.0) - (time.time() - _t0)
+                print(f"[도움말] 다시 만든다 — {flaw}: {hint}")
+                _hint_dx["redo"] = _hint_dx.get("redo", 0) + 1
+                bad_hint, hint, tr = hint, "", ""
+                if _left >= 3.0:
+                    note = ("\n[★★ 방금 낸 제안은 쓸 수 없다]\n"
+                            f"- 「{bad_hint or '(빈 제안)'}」 — {flaw}.\n"
+                            "→ 그 탈이 없는 제안을 새로 하나 내라. el 은 빈 문자열로 둔다.\n")
+                    data = await _gen_json(_ask_text("", note), timeout_s=min(_left, 9.0), temperature=0.7)
+                    hint, tr = _hint_pick(data, native)
+                    if _hint_flaw(hint, _mine, _turns, may_ask):
+                        hint, tr = "", ""
             # 지시를 어기고 대화를 닫는 말이 나오면 걸러 낸다.
             # 「아니, 없어.」 같은 것을 학습자에게 주면 막힌 사람을 더 막히게 한다.
             if hint and _is_dead_end(hint):
                 hint, tr = "", ""
+            # 모델이 실제로 담은 요소 — 후보에 있던 이름만 받는다
+            _el_said = _clean_str(data.get("el"), 20) if (isinstance(data, dict) and hint) else ""
+            _q = (_nudged if (_nudged and hint and not flaw) else
+                  next((x for x in _cands if x["id"] == _el_said), None))
             if hint:
                 items, trs = [hint], [tr]
             else:
-                # 주제 대화는 연습 표현으로, 자유 대화는 빈 목록으로. 연습 표현에는 번역이 없다.
+                # 주제 대화는 상대의 말에 맞는 연습 표현으로, 그것도 없으면 어느 자리에서나 맞는
+                # 「시간 벌기」로. 둘 다 번역이 없다(화면이 따로 받는다).
                 items, trs = [h for h in fallback if h][:1], [""]
+                if not items:
+                    items = [_HINT_PAUSE.get(_mine, _HINT_PAUSE["polite"])]
             # ★★ v123 — 만들어 두기만 하지 않고 **곧바로 밀어 보낸다.**
             #   v122는 서버에만 재워 두었다. 그래도 누르는 순간 왕복이 남았고,
             #   무엇보다 **넛지가 없는 차례**에는 아예 만들지 않아 그대로 느렸다.
@@ -6381,6 +7383,8 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                 fix = _clean_str(rc.get("fix"), 40)
                 if not me or not fix or me == fix:
                     continue
+                if "안 들림" in me + fix:              # ★ v170 — 글로 적히지 않은 말은 보기로 내지 않는다
+                    continue
                 part = _clean_str(rc.get("part"), 14)
                 # 달라진 조각이 바른 꼴 안에 실제로 있어야 색을 칠할 수 있다
                 recasts.append({"me": me, "fix": fix,
@@ -6467,6 +7471,7 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                         thinking_config=types.ThinkingConfig(thinking_budget=0))),
                 timeout=REVIEW_TIMEOUT_S)
             async for chunk in stream:
+                _note_model(chunk)
                 piece = getattr(chunk, "text", "") or ""
                 if not piece:
                     continue
@@ -6497,6 +7502,7 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
 
     async def send_final_score():
         """종료 버튼 → 마지막 분석을 마치고 퍼센트를 점수로, IDC 프로파일을 함께 전송."""
+        await _relisten_settle(2.5)        # ★ v170 — 마지막 말을 다시 듣는 중이면 잠깐만 기다린다
         # ★ 총평을 맨 먼저 띄운다.
         #   예전에는 ①대기 ②최종 분석 ③프로파일 을 다 마친 뒤에야 총평을 시작해서
         #   첫 글자가 나오기까지 10~25초가 걸렸다. 총평은 프로파일 결과를 쓰지 않으므로
@@ -6566,6 +7572,9 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
             "idcCounts": dict(idc_state["counts"]),         # 기기 저장용 — 다음 세션 페이딩에 쓴다
             "idcPrompted": dict(idc_state["prompted"]),     # 그중 개입을 받고 해낸 것
             "interventions": idc_state["intv_n"],           # 이번 대화의 교육적 개입 횟수
+            "styleSlip": {"seen": slip["seen"], "told": slip["n"]},   # ★ v170 — 정한 말투를 어긴 차례 · 알려 준 횟수
+            # ★ v170 — 이 판을 만든 모델들(연구 자료). judge 는 구글이 실제로 답한 이름이다.
+            "models": {"live": _live_model["name"], "judge": _model_seen["judge"] or _analysis_model["name"]},
             "scaf": scaf_level,                             # 학습자가 정한 비계 세기
             "quests": sorted(rp_progress["quests"]),
         }))
@@ -6616,7 +7625,7 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
         print(f"[서버] thinking_config 미지원 SDK — 기본 설정으로 진행 (google-genai 업그레이드 권장): {e}")
         config = types.LiveConnectConfig(**config_kwargs)
 
-    model_id = "models/gemini-2.5-flash-native-audio-latest"
+    model_id = "models/" + _live_model["name"]        # ★ v170 — 모델이 사라지면 _live_connect 가 다음 모델로 잇는다
 
     try:
         async with _live_connect(model_id, config, _stt_lang_on) as gemini_session:   # v164
@@ -6646,6 +7655,41 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
 
             greeter_task = asyncio.create_task(greet_if_silent())
 
+            async def to_live(**kw) -> None:
+                """★ v170 — 소리와 신호를 구글로 보낸다. 벌써 끊겼으면 조용히 버린다(끊긴 일은 아래 gemini_to_client 쪽에서 다룬다)."""
+                if live["lost"]:
+                    return
+                live["sent"] = time.time()
+                try:
+                    await gemini_session.send_realtime_input(**kw)
+                except Exception as e:
+                    await live_broke(e)
+
+            async def live_broke(e) -> None:
+                live["lost"] = True
+                print(f"[서버] 구글로 보내지 못함 — {type(e).__name__}: {e}"[:200])
+                with contextlib.suppress(Exception):      # 받는 쪽도 곧바로 끝나게 — 반쯤 살아 있으면 학습자는 대답 없는 화면만 본다
+                    await gemini_session.close()
+
+            async def keep_alive() -> None:
+                """★ v170 — 우리 쪽에서 2분 동안 아무것도 안 보내면 구글이 대화를 끊는다(2026-12-28 문서 확인).
+                학습자가 할 말을 고르는 동안 대화가 사라지면 안 된다. 1분 40초쯤 조용하면
+                **소리 없는 0.1초**를 보내 이어 둔다(구글이 안내하는 방법이다. 차례로 치지 않으므로 호아랑은 모른다).
+                자리를 뜬 사람까지 붙들지는 않는다 — 잇달아 네 번, 9분쯤까지만."""
+                while not live["lost"]:
+                    await asyncio.sleep(LIVE_IDLE_S / 10)
+                    t = rl["turn"]
+                    if ((t is not None and t.open) or time.time() - live["sent"] < LIVE_IDLE_S
+                            or live["keep"] >= LIVE_IDLE_MAX):
+                        continue
+                    live["keep"] += 1
+                    await to_live(audio=types.Blob(data=bytes(3200), mime_type="audio/pcm;rate=16000"))
+
+            async def hints_after_fix() -> None:
+                await _relisten_settle(2.5)
+                if not hint_state["running"]:
+                    await send_hints(prefetch=True)
+
             async def client_to_gemini():
                 # 오디오는 바이너리 프레임으로 받는다 — base64+JSON 파싱은 0.1 vCPU에서
                 # 청크마다 CPU를 소모해 오디오가 밀리고 STT 지연으로 체감됐음
@@ -6656,9 +7700,10 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                             raise WebSocketDisconnect(int(message.get("code") or 1000))
                         chunk = message.get("bytes")
                         if chunk:
-                            await gemini_session.send_realtime_input(
-                                audio=types.Blob(data=chunk, mime_type="audio/pcm;rate=16000")
-                            )
+                            t = rl["turn"]                 # ★ v170 — 이 차례의 소리를 들고 있는다(다시 들을 일이 있을까 봐)
+                            if RELISTEN_ON and t is not None and t.open and len(t.pcm) < RELISTEN_PCM_MAX:
+                                t.pcm += chunk
+                            await to_live(audio=types.Blob(data=chunk, mime_type="audio/pcm;rate=16000"))
                         elif message.get("text"):
                             event = json.loads(message["text"])
                             if event.get("type") == "ping":
@@ -6667,12 +7712,25 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                             elif event.get("type") == "activity_start":
                                 # push-to-talk: 버튼을 누른 순간 — "발화 시작" 명시
                                 user_spoke["flag"] = True  # 학습자가 먼저 말함 → 자동 첫인사 취소
-                                await gemini_session.send_realtime_input(activity_start=types.ActivityStart())
+                                if slip["buf"].strip():       # ★ v170 — 앞 차례의 말을 아직 못 봤으면 지금 본다(새 말과 섞이지 않게)
+                                    _slip_arm(0)
+                                slip.update(talking=True, ai_on=False, ai="", said="")
+                                await _latin_check()          # 대답이 오기 전에 또 눌렀다 — 앞 차례를 지금 본다
+                                rl["n"] += 1
+                                rl["prev"], rl["turn"], live["keep"] = rl["turn"], _Turn(rl["n"]), 0
+                                await to_live(activity_start=types.ActivityStart())
                             elif event.get("type") == "activity_end":
                                 # push-to-talk: 버튼을 뗀 순간 — "발화 끝" 명시 → 턴 즉시 확정
-                                await gemini_session.send_realtime_input(activity_end=types.ActivityEnd())
+                                slip["talking"] = False
+                                await to_live(activity_end=types.ActivityEnd())
+                                t, rl["ai_new"] = rl["turn"], True
+                                if t is not None and t.open:
+                                    t.open, t.pos = False, len(convo)
+                                    if t.state == "wait":       # 말하는 도중에 벌써 다른 나라 글자가 보였다
+                                        _relisten_go(t)
                             elif event.get("type") == "end_session":
                                 # 종료 버튼: 최종 분석 → 점수 치환 → 클라이언트가 받고 연결을 닫는다
+                                live["ending"] = True
                                 await send_final_score()
                             elif event.get("type") == "self_rating":
                                 # 학습자가 스스로 매긴 별점(1~5). 점수에는 넣지 않는다.
@@ -6737,15 +7795,17 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                             elif event.get("type") == "text" and event.get("text"):
                                 # 빠른 요청 버튼 등 텍스트 턴 주입 (대화 맥락 유지)
                                 user_spoke["flag"] = True
-                                await gemini_session.send(input=event["text"], end_of_turn=True)
+                                slip.update(said="", ai="", ai_on=False)      # ★ v170 — 단추는 학습자의 말이 아니다(높임법 넛지)
+                                rl["ai_new"], live["sent"], live["keep"] = True, time.time(), 0
+                                if not live["lost"]:
+                                    try:
+                                        await gemini_session.send(input=event["text"], end_of_turn=True)
+                                    except Exception as e:
+                                        await live_broke(e)
                             elif event.get("type") == "audio" and "data" in event:
                                 # 구버전 클라이언트(base64) 호환
-                                await gemini_session.send_realtime_input(
-                                    audio=types.Blob(
-                                        data=base64.b64decode(event["data"]),
-                                        mime_type="audio/pcm;rate=16000"
-                                    )
-                                )
+                                await to_live(audio=types.Blob(data=base64.b64decode(event["data"]),
+                                                               mime_type="audio/pcm;rate=16000"))
                 except WebSocketDisconnect:
                     print("[서버] 클라이언트가 연결을 끊었습니다")
                     raise
@@ -6780,12 +7840,23 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                             shown, stt_hold = _stt_feed(
                                 stt_hold, sc.input_transcription.text)
                             if shown:
-                                add_frag("user", shown)
-                                await websocket.send_text(json.dumps({
-                                    "type": "user_text", "text": shown,
-                                }))
+                                await _user_says(shown)
+                        if (sc.model_turn or sc.output_transcription) and not slip["ai_on"] and not slip["talking"]:
+                            slip["ai_on"] = True                # 호아랑이 대답을 시작했다 = 학습자의 말이 끝났다
+                            await _latin_check()
+                            _slip_arm()
                         if sc.output_transcription and sc.output_transcription.text:
                             add_frag("ai", sc.output_transcription.text)
+                            # 호아랑이 스스로 말투를 짚었으면(소리를 직접 들은 쪽이라 받아쓰기보다 정확하다) 화면도 같이 알린다.
+                            # 이런 것은 짚은 것이 아니다: 학습자가 말하기 전의 첫인사(「우리 반말로 얘기하자」) ·
+                            # 학습자가 먼저 꺼낸 이야기(「반말이 뭐예요?」) · 받아쓴 말이 분명히 맞는데 지나가며 한 말
+                            if not _STYLE_WORD.search(slip["ai"]):
+                                slip["ai"] += sc.output_transcription.text
+                                _said = slip["said"] + slip["buf"]
+                                if (_said.strip() and _STYLE_WORD.search(slip["ai"]) and not _STYLE_WORD.search(_said)
+                                        and _speech_slip(_said, want_level) != "ok"):
+                                    _slip_dx["ai"] += 1
+                                    asyncio.create_task(_slip_tell("호아랑이 말로 짚음"))
                             await websocket.send_text(json.dumps({
                                 "type": "ai_text",
                                 "text": sc.output_transcription.text,
@@ -6801,16 +7872,19 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                                 tail = _stt_clean(stt_hold)
                                 stt_hold = ""
                                 if tail:
-                                    add_frag("user", tail)
-                                    await websocket.send_text(json.dumps({
-                                        "type": "user_text", "text": tail,
-                                    }))
+                                    await _user_says(tail)
                             # 「안 들림」뿐인 발화는 말한 것이 없다 —
                             # 분석·점수가 이것을 발화 하나로 세면 진행률이 헛돈다.
                             if convo and convo[-1]["role"] == "user" \
                                     and _stt_blank(convo[-1]["text"]):
                                 _stt_dx["blank"] += 1
+                            if not slip["talking"]:
+                                await _latin_check()
                             await websocket.send_text(json.dumps({"type": "turn_complete"}))
+                            if slip["buf"].strip():                     # 아직 못 본 말이 남았으면 지금 본다
+                                _slip_arm(0)
+                            slip.update(ai="", ai_on=False)
+                            asyncio.create_task(_turn_len_watch())      # ★ v170 — 최대 4문장
                             # ★★ 자유 대화에서도 분석을 돌린다 (v105) ★★
                             #   예전에는 `if rp_plan is not None` 으로 막아 두어
                             #   **자유 대화에서는 분석이 한 번도 안 돌았다.**
@@ -6825,17 +7899,39 @@ JSON만 출력: {{"items":[{{"key":"","grade":"hi|mid|lo|na","why":""}}],
                             #   막힐지 안 막힐지는 그때 가서야 알지만, 막힌 뒤에 만들기
                             #   시작하면 언제나 늦는다. 미리 만들어 둔다.
                             #   (한 차례에 한 번뿐이고, 이미 돌고 있으면 건너뛴다)
-                            if not hint_state["running"]:
+                            if rl["tasks"]:                             # ★ v170 — 다시 듣는 중이면 고친 글을 보고 만든다
+                                asyncio.create_task(hints_after_fix())
+                            elif not hint_state["running"]:
                                 asyncio.create_task(send_hints(prefetch=True))
 
             send_task = asyncio.create_task(client_to_gemini())
             recv_task = asyncio.create_task(gemini_to_client())
+            alive_task = asyncio.create_task(keep_alive())
             done, pending = await asyncio.wait(
                 [send_task, recv_task], return_when=asyncio.FIRST_EXCEPTION
             )
-            for task in pending:
+            # ★ v170 — 구글 쪽이 먼저 끊었다(시간 넘김·점검·장애). 예전에는 화면까지 함께 닫혀
+            #   나눈 대화의 점수도 총평도 없이 끝났다. 이제 화면에 알리고, 나눈 데까지로 결과를 낸다.
+            if recv_task in done and not send_task.done():
+                _why = recv_task.exception()
+                live["session"], live["lost"] = None, True
+                _live_model["lost"] += 1
+                _live_model["last"] = f"{type(_why).__name__}: {_why}"[:160]
+                print(f"[서버] 구글 쪽이 먼저 끊었다 — {_live_model['last']}")
+                if live["ending"] or (fix_on and _user_turns() >= 2):      # 한두 마디뿐이거나 옛 화면이면 예전처럼 그냥 닫는다
+                    try:
+                        if not live["ending"]:                      # 벌써 끝내는 중이면 알릴 것 없이 결과만 마저 보낸다
+                            await websocket.send_text(json.dumps({"type": "live_closed"}))
+                        await asyncio.wait({send_task}, timeout=75)     # 결과와 총평이 나갈 때까지
+                    except Exception:
+                        pass
+            rest = [send_task, recv_task, alive_task, greeter_task, *rl["tasks"], *([slip["task"]] if slip["task"] else [])]
+            for task in rest:
                 task.cancel()
-            greeter_task.cancel()
+            ended, _ = await asyncio.wait(rest, timeout=2)
+            for task in ended:
+                if not task.cancelled():
+                    task.exception()               # 까닭은 위에서 다뤘다 — 「찾아가지 않은 오류」라는 기록만 막는다
 
     except WebSocketDisconnect:
         print("[서버] 클라이언트 연결 종료")

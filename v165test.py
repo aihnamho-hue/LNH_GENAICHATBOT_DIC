@@ -44,7 +44,7 @@ def grab(*names):
 
 
 ns = {"re": re, "Request": object}   # Request 는 꼬리표(타입 힌트)로만 쓰인다
-exec(grab("_clean_str", "_hint_trim", "LANG_NAMES",
+exec(grab("_clean_str", "_IDIOM_END", "_IDIOM_FIX", "_fix_idiom", "_hint_trim", "LANG_NAMES",   # v170 — 굳은 표현 바로잡기가 끼었다
           "IDC_GRADE_PTS", "IDC_NA_OK", "IDC_SCORE_VER",
           "_idc_grade_of", "_idc_total", "_hint_pick",
           "_TR_CACHE", "_TR_CACHE_MAX", "_tr_head", "_TR_QUOTE_RULE", "_tr_prompt", "_tr_lines_prompt",
@@ -112,7 +112,7 @@ ok("긴 제안은 문장 끝에서 자른다(_hint_trim)", len(P({"hint": "가�
 
 hs = SRC[SRC.index("async def send_hints"):SRC.index("async def run_idc_profile")]
 ok("프롬프트가 정확히 1개를 요구한다", "**정확히 1개** 제안하라" in hs)
-ok("JSON 꼴이 {hint,tr}", 'JSON만 출력: {{"hint":"","tr":""}}' in hs)
+ok("JSON 꼴이 {hint,tr,…}", 'JSON만 출력: {{"hint":"","tr":""' in hs)      # v170 — 담은 요소(el)가 뒤에 붙었다
 ok("번역 줄은 화면 언어가 있을 때만", "tr_line = (f\"- tr: 그 제안의 {native} 번역." in hs and '"- tr: 빈 문자열로 둔다."' in hs)
 ok("'두 개는 서로 다른 방식' 지시를 뺐다", "두 개는 **서로 다른 방식**" not in hs and "두 제안 모두" not in hs)
 ok("대화를 닫는 말은 여전히 거른다", "_is_dead_end(hint)" in hs)
@@ -226,7 +226,7 @@ ok("requirements 가 google-genai 를 2.31.0 으로 못 박았다",
    re.search(r"^google-genai==2\.31\.0\s*$", REQ, re.M) is not None, REQ.splitlines()[:6])
 ok("google-genai 를 열어 둔 줄(>=)이 남아 있지 않다", re.search(r"^google-genai\s*>=", REQ, re.M) is None)
 ok("배포 폴더의 requirements 도 같다",
-   open("깃헙에 올릴 파일/requirements.txt", encoding="utf-8").read() == REQ)
+   open("깃헙_전체_사본/requirements.txt", encoding="utf-8").read() == REQ)
 ok("Client 가 접속 판 v1beta 를 명시한다", 'http_options=types.HttpOptions(api_version="v1beta")' in SRC)
 ok("명시가 실패해도 기본값으로 연결한다(서버가 안 뜨는 일은 없다)",
    SRC.count('client = genai.Client(api_key=os.environ["GEMINI_API_KEY"]') == 2)

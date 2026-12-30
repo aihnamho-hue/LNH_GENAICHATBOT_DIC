@@ -19,6 +19,7 @@ ns = {"os": os, "json": json, "Path": Path, "re": re,
 for pat in (r"IDC_CORPUS_DIR = .*?\n_idc_corpus_dx = \{[^\}]*\}\n",
             r"def _load_idc_corpus\(\).*?\n\n\n",
             r"def _idc_pick\(.*?\n\n\n",
+            r"def _quiz_window\(.*?\n\n\n",          # v170 — 물음과 함께 보일 앞뒤 대화
             r"def _idc_corpus_scene\(.*?\n            \"sub\": item\.get\(\"sub\", \"\"\), \"topic_lv\": item\.get\(\"topic_lv\", \"\"\)\}"):
     mt = re.search(pat, PY, re.S)
     if not mt:

@@ -293,7 +293,7 @@ ok("자유대화", "진행률 payload 가 계획 없어도 안전", "rp_plan[\"s
 #   `bool(rp_plan)` 은 안전하다. 자리를 꺼내 쓰는 것(rp_plan[...])만 막는다.
 ok("자유대화", "넛지 고르기가 계획을 무방비로 꺼내지 않는다",
    all(not re.search(r'rp_plan\[', grab(rf'^    (?:async )?def {f}\(.*?(?=^    (?:async )?def |\Z)'))
-       for f in ("_fit_intervention", "_intv_overdue", "pick_anytime_intervention",
+       for f in ("_fit_list", "_fit_intervention", "_intv_overdue", "pick_anytime_intervention",
                  "send_teach_intervention")))
 ok("자유대화", "넛지 고르기가 갈래를 본다", "is_task = bool(rp_plan)" in PY)
 
@@ -478,7 +478,7 @@ ok("넛지", "「도와줘」 단추가 같이 움직인다", "scfNudge(true)" i
 ok("넛지", "도움말이 오면 가라앉는다", "scfNudge(false)" in HT)
 ok("넛지", "서버가 방금 알린 것을 기억한다", 'idc_state["hint_focus"] = {"qid": qid' in PY)
 ok("넛지", "도움말 제안이 그것을 이어받는다 (v165 — 제안은 하나)",
-   "제안에 이것을 담아라" in PY and "focus_line" in PY)
+   "제안에 이것을 담아라" in PY and "focus_line" in PY and "_nudged" in PY)
 ok("넛지", "세 차례가 지나면 흘려보낸다", '_user_turns() - _fc.get("turn", 0) <= 3' in PY)
 ok("넛지", "한 번 쓰면 비운다", 'idc_state["hint_focus"] = None' in PY)
 ok("넛지", "맥락에서 안 되면 지시를 접으라고 못 박는다", "이 지시를 접어라" in PY)
@@ -486,8 +486,9 @@ ok("넛지", "맥락에서 안 되면 지시를 접으라고 못 박는다", "�
 # ★ v121 — 도와주기 페이더가 **도움말에도** 걸린다.
 #   0 끔이면 요소를 얹지 않고, 2 이상이면 넛지가 없어도 골라 얹는다.
 ok("페이더", "0(끔)에서는 도움말에 요소를 얹지 않는다", "if scaf_level >= 1:" in PY)
-ok("페이더", "2 이상이면 넛지 없이도 요소를 고른다",
-   "elif scaf_level >= 2:" in PY and "_qid = _fit_intervention()" in PY)
+# ★ v170 — 하나를 정해 시키지 않고 **후보를 셋까지 보여 주고** 모델이 어울리는 것만 담게 한다.
+ok("페이더", "2 이상이면 넛지 없이도 요소 후보를 낸다",
+   "elif scaf_level >= 2:" in PY and "for i in _fit_list()[:3]]" in PY)
 ok("페이더", "요소를 실었으면 로그로 남긴다", "[도움말] 요소 싣기" in PY)
 
 print("\n──── 도움말이 잘리지 않는가 (v121) ────")
@@ -551,7 +552,11 @@ ok("도움말", "권할 수 있는 것에 거의 다 보기가 있다",
    len(set(_eg["FOCUS_EG"]) - INTV_EXCLUDE) >= 20, len(_eg["FOCUS_EG"]))
 ok("도움말", "한 제안은 발화 셋을 넘기지 않는다", "발화 세 개를 넘기지 마라" in PY)
 ok("도움말", "요소는 그 세 발화 안에 있어야 한다", "그것이 이 세 발화 안에" in PY)
-ok("도움말", "요소 지시가 맨 앞에 온다", 'prompt = f"""{focus_line}{head}' in PY)
+# ★★ v170 — 차례를 뒤집었다. 「요소가 먼저」라고 시켰더니 인사만 나눈 자리에서
+#   「저기요, 실례합니다. 어, 그게 무슨 뜻이야?」가 나왔다. **상대의 말이 먼저고 요소는 나중이다.**
+_ask = PY[PY.index("def _ask_text("):PY.index("prompt = _ask_text(focus_line)")]
+ok("도움말", "상대의 말이 먼저, 요소는 그 뒤에 온다 (v170)",
+   0 < _ask.index("[★ 상대가 방금 한 말") < _ask.index("[★★ 무엇이 먼저인가") < _ask.index("{focus}"))
 ok("도움말", "빈손이면 화면이 미리 쓴 문형으로 메운다",
    "scfLastQid" in HT and "questForm(scfLastQid)" in HT)
 ok("도움말", "서버가 qid 를 함께 보낸다", '"qid": (_q or {}).get("id", "")' in PY)
@@ -617,8 +622,14 @@ ok("학습", "교실에서 배우는 것(몸짓)은 눌리지 않는다", "else 
 ok("학습", "★ 이모지를 쓰지 않는다 (그림으로)",
    'emoji: "' not in HT.split("const IDC_LES = [")[1].split("];")[0]
    and '"#ic-idc-" + e.key' in HT)
-ok("학습", "홈 카드가 주제·자유 대화와 같은 꼴", ".home-card.hc-idc" in HT
-   and "linear-gradient(135deg, #22356B" in HT and "ic-ladder" in HT)
+# ★ v170 — 카드 셋은 꼴이 하나이고 색(--c)과 무늬(--m)만 가른다. 예전 검사는 그러데이션 값을 외우고 있었다.
+ok("학습", "홈 카드 셋이 같은 꼴 — 색과 무늬만 다르다", HT.count('class="home-card hc-') == 3
+   and "--c: var(--cheong); --c0: rgba(31,79,122,0); --m: var(--mun-cheong);" in HT
+   and ".home-card.hc-rp { --c: var(--jeok);" in HT and "--m: var(--mun-jeok); }" in HT
+   and ".home-card.hc-free { --c: var(--hwang);" in HT and "--m: var(--mun-hwang);" in HT and "ic-ladder" in HT)
+ok("학습", "전통 문양 다섯과 출처 글이 함께 있다",
+   all(os.path.isfile(f"{ROOT}/static/munyang/{k}.webp") for k in ("cheong", "jeok", "hwang", "baek", "heuk"))
+   and "제1유형" in open(f"{ROOT}/static/munyang/SOURCE.txt", encoding="utf-8").read())
 ok("학습", "홈 카드 문구 표가 쓰는 곳보다 앞에 있다",
    HT.index("const HOME_IDC = {") < HT.index('hcIdcTitleEl").textContent'))
 ok("학습", "홈 카드 이름은 「한국어 대화 상호작용 능력」", "한국어 대화 상호작용 능력" in HT)
@@ -662,7 +673,9 @@ ok("학습", "기록을 줬는데 새로 지으면 /version 에 보인다",
    '_idc_dx["mine_miss"] += 1' in PY and '"miss": _idc_dx["mine_miss"]' in PY)
 ok("학습", "어디서 왔는지 알려 준다", 'd.from === "mine"' in HT and "fromMine" in HT)
 ok("학습", "학습 대화문이 챗봇의 구어체 규칙을 물려받는다", "{SPOKEN_RULES}" in PY)
-ok("학습", "오답은 그럴듯한 오해여야 한다", "모르는 사람이 실제로 하는 오해" in PY)
+# ★ v170 — 「그럴듯」만 시켰더니 정답이 둘이 됐다. 보이는 말과 어긋나야 한다가 먼저다.
+ok("학습", "오답은 보이는 줄과 어긋나고, 그래도 엉뚱하지는 않다",
+   "둘 다 보이는 줄과 **어긋나야** 한다" in PY and "대충 들으면 고를 만한 것이어야 한다" in PY)
 ok("학습", "★ 불은 추측이 끝난 뒤에 켠다", "idlScript(true)" in HT and "idlScript(false)" in HT)
 ok("학습", "맞혀야 넘어간다", "next.disabled = (idl.picked !== q.ans)" in HT)
 
@@ -759,7 +772,7 @@ ok("스타일", "자유 대화 친밀도 초기값 75",
    'id="distSlider" min="0" max="100" value="75"' in HT)
 
 print("\n════════ ⑰ 발화 연습 — 앞말 없는 대답 (v119) ════════")
-_cm = {}
+_cm = {"re": re}                      # v170 — 이 토막에 도움말의 탈 찾기(정규식)가 들어왔다
 exec(re.search(r"_ANSWER_HEAD = .*?(?=\n\nasync def _fix_style)", PY, re.S).group(0), _cm)
 _plan = {"stages": [{"expressions": [
     {"text": "네, 여기 신분증이요.", "cue": ""},
@@ -823,19 +836,37 @@ FILES = ["main.py", "app.html", "templates/index.html", "templates/app.html",
          "static/sw.js", "static/outro.mp4", "static/outro.jpg",
          "requirements.txt", "render.yaml", "개발일지_CHANGELOG.md"]
 for f in FILES:
-    a, b = md5(f"{ROOT}/{f}"), md5(f"{ROOT}/깃헙에 올릴 파일/{f}")
+    a, b = md5(f"{ROOT}/{f}"), md5(f"{ROOT}/깃헙_전체_사본/{f}")
     ok("배포", f"{f} 동기화", a is not None and a == b, f"{a} / {b}")
-_pub = f"{ROOT}/깃헙에 올릴 파일"
+_pub = f"{ROOT}/깃헙_전체_사본"     # ★ v169 — 깃허브에 있어야 할 파일 전부(사본). 올리는 것은 「깃헙에 올릴 파일」(바뀐 것만)
 # ★ v169 — 노토 이모지(한 장)·로드아이콘도 함께 올라가야 한다
 for _d in ("static/emoji", "static/lordicon"):
     _src = sorted(os.listdir(f"{ROOT}/{_d}")) if os.path.isdir(f"{ROOT}/{_d}") else []
     _same = [f for f in _src if md5(f"{ROOT}/{_d}/{f}") == md5(f"{_pub}/{_d}/{f}")]
     ok("배포", f"{_d} 동기화 ({len(_same)}/{len(_src)})", bool(_src) and len(_same) == len(_src),
        ", ".join(sorted(set(_src) - set(_same)))[:120])
-# 깃허브 웹 올리기는 한 번에 100개까지 — static 과 나머지를 나눠 올릴 때 각각 100개를 넘지 않아야 한다
-_all = [os.path.join(dp, f) for dp, dn, fn in os.walk(_pub) for f in fn]
-_st = [x for x in _all if os.sep + "static" + os.sep in x]
-ok("배포", f"올리기 한 번에 100개 아래 (static {len(_st)} · 나머지 {len(_all) - len(_st)})", len(_st) <= 100 and len(_all) - len(_st) <= 100)
+# ★ v169 — 「깃헙에 올릴 파일」에는 지난번에 올린 뒤 바뀐 것만 담는다(깃헙_올릴것_만들기.py)
+_up = f"{ROOT}/깃헙에 올릴 파일"
+_upf = sorted(os.path.relpath(os.path.join(dp, f), _up).replace(os.sep, "/")
+              for dp, dn, fn in os.walk(_up) for f in fn if f != "_읽어보세요.txt") if os.path.isdir(_up) else []
+ok("배포", f"올릴 폴더의 파일은 모두 지금 작업본과 같다 ({len(_upf)}개)", bool(_upf) and all(md5(f"{ROOT}/{f}") == md5(f"{_up}/{f}") for f in _upf),
+   ", ".join(f for f in _upf if md5(f"{ROOT}/{f}") != md5(f"{_up}/{f}"))[:120])
+try:
+    import json as _json
+    _rec = _json.load(open(f"{_pub}/_올린_기록.json", encoding="utf-8"))
+    _mf = sorted(os.path.relpath(os.path.join(dp, f), _pub).replace(os.sep, "/")
+                 for dp, dn, fn in os.walk(_pub) for f in fn if f not in ("_올린_기록.json", "_읽어보세요.txt"))
+    _full = lambda q: _h.md5(open(q, "rb").read()).hexdigest()      # 기록은 md5 전체 — 위의 md5() 는 앞 10자리만
+    _need = [f for f in _mf if _rec.get(f) != _full(f"{_pub}/{f}")]
+    ok("배포", f"지난번에 올린 뒤 바뀐 파일이 올릴 폴더에 빠짐없이 들어 있다 ({len(_need)}개)", set(_need) <= set(_upf),
+       ", ".join(sorted(set(_need) - set(_upf)))[:120])
+except Exception as _e:
+    ok("배포", "올린 기록(_올린_기록.json)을 읽을 수 있다", False, _e)
+ok("배포", f"올리기 한 번에 100개 아래 ({len(_upf)}개)", len(_upf) <= 100)
+if "app.html.gz" in _upf:
+    import gzip as _gz2
+    ok("배포", "올릴 폴더의 app.html.gz 를 풀면 app.html 과 같다",
+       _gz2.decompress(open(f"{_up}/app.html.gz", "rb").read()) == open(f"{ROOT}/app.html", "rb").read())
 # 배포 폴더가 없어도 검사가 죽지 않게 — 여기서 죽으면 뒤가 통째로 미검증이 된다
 gz = os.path.getsize(f"{_pub}/app.html.gz") if os.path.isfile(f"{_pub}/app.html.gz") else 0
 raw = os.path.getsize(f"{ROOT}/app.html")

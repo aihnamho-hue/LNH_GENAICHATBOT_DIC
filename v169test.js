@@ -50,9 +50,10 @@ setTimeout(async () => {
   ok("빠른 단추 넷(🐢·🐇·🔁·💡)에 노토 그림", qb.length === 4 && qb.every(b => nes(b).length === 1),
      qb.map(b => b.innerHTML).join(" | ").slice(0, 200));
   ok("그림 자리는 코드포인트 이름(1f422 …)", qb.length && keyOfBg(nes(qb[0])[0]) === "1f422", qb.length && nes(qb[0])[0] && nes(qb[0])[0].style.backgroundImage);
-  ok("단추 글(textContent)은 원래 이모지 그대로", qb.length && qb[0].textContent.startsWith("🐢 "), qb.length && qb[0].textContent);
+  ok("단추 글(textContent)은 원래 이모지 그대로", qb.length && qb[0].textContent.trim() === "🐢", qb.length && qb[0].textContent);
   const bk = D.getElementById("backBtn"), lb = D.getElementById("langBtn");
-  ok("🏠·🌐 단추도 노토", bk && nes(bk).length === 1 && keyOfBg(nes(bk)[0]) === "1f3e0" && lb && keyOfBg(nes(lb)[0]) === "1f310");
+  // ★ v170 — 대화 화면의 홈·언어 단추는 홈 화면의 단추처럼 선 그림으로 바꿨다(오방색 단추 옆에서 튀지 않게)
+  ok("홈·언어 단추는 선 그림", bk && bk.querySelector('use[href="#ic-home"]') && lb && lb.querySelector('use[href="#ic-lang"]'));
   const allNe = nes(D.body);
   ok("화면에 깔린 그림은 모두 격자(noto.webp)의 칸", allNe.length > 20 && allNe.every(sp => KEYS.has(keyOfBg(sp)) && /noto\.webp\?v=169/.test(sp.style.backgroundImage)),
      allNe.filter(sp => !KEYS.has(keyOfBg(sp))).map(sp => sp.textContent).join(" "));
@@ -181,10 +182,11 @@ setTimeout(async () => {
      ["README.txt", ...Object.values(LORD)].sort().join(","), fs.readdirSync("static/lordicon").join(","));
   ok(".ne 규칙이 다른 span 규칙에 휩쓸리지 않게 묶였다", /\.ne \{ display: inline-block !important; width: 1\.2em !important;/.test(html)
      && /text-indent: 3em !important;/.test(html) && /font-size: inherit !important;/.test(html));
-  const ixL = [...KEYS].indexOf("1fa9c");
-  const posL = ((ixL % 12) * 100 / 11).toFixed(4) + "% " + (Math.floor(ixL / 12) * 100 / 11).toFixed(4) + "%";
-  ok("도움 카드 머리(::before)의 🪜 도 노토 그림(격자의 사다리 칸, 안쪽 18px)", /\.hv-scaffold::before \{ content: "";/.test(html)
-     && html.includes('url("/static/emoji/noto.webp?v=169") ' + posL + ' / 1200% 1200% no-repeat content-box'), posL);
+  // ★ v170 — 카드 머리의 동그란 사다리(::before)를 없앴다. 제목 글자 앞의 🪜 하나면 된다.
+  w.eval('hvScaffoldFill(["안녕하세요."], "", "", ["Hello."])');
+  await new Promise(r => setTimeout(r, 60));
+  const hvT = D.getElementById("hvsTitle");
+  ok("도움 카드 제목의 🪜 도 노토 그림", hvT && hvT.textContent.startsWith("🪜") && nes(hvT).length === 1 && keyOfBg(nes(hvT)[0]) === "1fa9c", hvT && hvT.innerHTML.slice(0, 120));
   const sw = fs.readFileSync("static/sw.js", "utf8");
   ok("서비스 워커 — 이모지·로드아이콘은 캐시 우선", sw.includes("fonts\\/|emoji\\/|lordicon\\/|"));
   const verOf = (t, re2) => { const m = t.match(re2); return m ? +m[1] : 0; };

@@ -96,7 +96,7 @@ v = re.search(r'^APP_VERSION = "v(\d+)"', main, re.M)
 ok("서버 버전 v169 이상", bool(v) and int(v.group(1)) >= 169)
 c = re.search(r"const CACHE_NAME = 'hoarang-v(\d+)';", sw)
 ok("캐시 이름 v169 이상", bool(c) and int(c.group(1)) >= 169)
-ok("정적 파일은 /static 으로 나간다(StaticFiles)", 'app.mount("/static", StaticFiles(directory="static")' in main)
+ok("정적 파일은 /static 으로 나간다(StaticFiles)", 'app.mount("/static", _Static(directory="static")' in main and "class _Static(StaticFiles):" in main)
 ok("화면은 /static/emoji/noto.webp?v=169 한 장을 부른다", 'const NOTO_URL = "url(/static/emoji/noto.webp?v=" + NOTO_V + ")";' in html
    and 'const NOTO_V = "169";' in html and "const NOTO_COLS = 12," in html)
 

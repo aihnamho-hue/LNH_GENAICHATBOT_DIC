@@ -134,7 +134,8 @@ setTimeout(async () => {
   ok("한 번도 못 붙으면 connFailInfo + 기술 정보", (html.match(/hoaNotice\(Object\.assign\(connFailInfo\(\), \{ detail: lastCloseInfo \}\)\);/g) || []).length === 2);
   ok("시간 초과는 「다시 시도」로 깨워서 다시 붙는다",
      /hoaNotice\(Object\.assign\(connFailInfo\(\), \{ retry: true, detail: lastCloseInfo \}\)\)\s*\n\s*\.then\(r => \{ if \(r === "retry"\) wakeServer\(true\)\.then\(\(\) => startSession\(\)\); \}\);/.test(html));
-  ok("대화 끝내기 확인 세 곳이 hoaConfirm", (html.match(/hoaConfirm\(t\("backConfirm"\)\)/g) || []).length === 3);
+  // ★ v170 — 셋에서 둘로. 뒤로 가기를 받는 곳이 둘이라 같은 물음이 두 번 떴다 → 홈 단추 길 하나로 모았다
+  ok("대화 끝내기 확인 두 곳(홈 단추·영상통화)이 hoaConfirm", (html.match(/hoaConfirm\(t\("backConfirm"\)\)/g) || []).length === 2);
   ok("결과 보는 중 나가기 확인도 hoaConfirm", /hoaConfirm\(t\("quitConfirm"\)\)\.then\(ok => \{ if \(ok\) goHome\(\); \}\);/.test(html));
   // 실제 길을 돌려 본다 — 소켓은 붙었는데 마이크가 막힌 경우(교실에서 본 바로 그 화면)
   w.eval(`initAudioCapture = async function () { const e = new Error("denied"); e.name = "NotAllowedError"; throw e; };

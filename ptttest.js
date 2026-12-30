@@ -77,7 +77,7 @@ setTimeout(async () => {
        (d.querySelector("#idlBody button") || {}).className);
     ok("학습 ⑤ 에 아래 안내 자리가 있다", !!d.querySelector("#idlBody .pr-mic-label"));
     ok("학습 ⑤ 글씨가 발화 연습과 같다",
-       !!idlMic && idlMic.textContent.trim() === T("pttHold").trim(),
+       !!idlMic && idlMic.textContent.trim() === T("pttHold").replace(/^\p{Extended_Pictographic}\s*/u, "").trim(),   // v170 — 이모지 대신 같은 마이크 그림
        idlMic ? idlMic.textContent : "");
 
     console.log("\n── ④ 학습 ⑤ 는 발화 연습과 같은 뼈대인가");

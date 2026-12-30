@@ -27,7 +27,7 @@ setTimeout(()=>{
   ok("쪽 표시 점 6개", d.querySelectorAll("#rpResultOverlay .res-dot").length === 6);
   ok("자유 대화는 다섯 장", d.querySelectorAll("#freeDots .res-dot").length === 5
      && [0,1,2,3,4].every(i => !!d.getElementById("freePage" + i)));
-  ok("이전·다음이 한 줄 두 칸", /\.res-actions \{[^}]*grid-template-columns: 1fr 1fr/.test(html));
+  ok("이전·다음이 한 줄 두 칸", /\.res-actions \{[^}]*grid-template-columns: (?:1fr 1fr|repeat\(2, minmax\(0, 1fr\)\))/.test(html));
   ok("쪽 문구 지원 언어 전부에", (html.match(/resNext:"/g)||[]).length===LANGS);
   console.log("── 용어 쉬움 ──");
   ok("어려운 말 금지 지시", /다음 말은 절대 쓰지 마라/.test(py) && /화행, 레지스터, 담화/.test(py));

@@ -4,7 +4,7 @@
 // ★ 전략: 네트워크 우선(network-first). 예전엔 캐시 우선이라 캐릭터 이미지를
 //   교체해도 옛 이미지(마사마사 햄스터)가 계속 보이는 문제가 있었다.
 //   이제 온라인이면 항상 새 파일을 받고, 오프라인일 때만 캐시로 대체한다.
-const CACHE_NAME = 'hoarang-v170';
+const CACHE_NAME = 'hoarang-v172';
 const STATIC_ASSETS = [
   '/static/hamster.png?v=85',
   '/static/icon-192.png?v=85',
@@ -38,8 +38,12 @@ self.addEventListener('fetch', (event) => {
   if (/^\/static\/(fonts\/|emoji\/|lordicon\/|.*\.(woff2|mp3|mp4)$)/.test(url.pathname)) {
     event.respondWith(
       caches.match(event.request).then((hit) => hit || fetch(event.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+        // ★ v171 — 제대로 온 것(200)만 담는다. 예전에는 「없는 파일(404)」이나 서버가 다시 켜지는 사이의
+        //   「잠시 안 됨(502)」까지 담아 두어, 그 기기에서는 다음 판이 나올 때까지 그 소리·그림이 안 나왔다.
+        if (res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+        }
         return res;
       }))
     );
@@ -51,9 +55,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          // 받아온 최신 파일을 캐시에 갱신(오프라인 대비)
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          // 받아온 최신 파일을 캐시에 갱신(오프라인 대비) — 제대로 온 것만 (v171)
+          if (res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(event.request))   // 오프라인 → 캐시 사용

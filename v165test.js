@@ -146,7 +146,7 @@ setTimeout(async () => {
   ok("연구 자료(세션 메타)에 scoreVer", /scoreVer: \(rpFinal && rpFinal\.scoreVer\) \|\| 0,\s+\/\/ 0 = 이번 판은 점수를 못 받음/.test(html));
   ok("지난 기록(배운 것)에도 scoreVer", (html.match(/scoreVer: \(rpFinal && rpFinal\.scoreVer\) \|\| 0,\s+\/\/ ★ v165/g) || []).length === 2);
   ok("'—'(na) 줄을 그리는 꼴이 결과·지난 기록 둘 다 있다",
-     /gradeLbl = \{ hi: t\("idcHi"\), mid: t\("idcMid"\), lo: t\("idcLo"\), na: "—" \}/.test(html) && /x\.scored === false \? " na" : ""/.test(html));
+     /gradeLbl = \{ hi: t\("idcHi"\), mid: t\("idcMid"\), lo: t\("idcLo"\), na: "—" \}/.test(html) && /if \(x\.scored === false\) row\.classList\.add\("na"\);/.test(html));
 
   console.log("\n" + (bad ? "💥 " + bad + "건 실패" : "✅ 모두 통과"));
   process.exit(bad ? 1 : 0);

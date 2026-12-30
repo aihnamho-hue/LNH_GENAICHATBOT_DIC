@@ -1042,7 +1042,15 @@
         .set-sw[aria-pressed="true"] { background: var(--cheong); }
         .set-sw[aria-pressed="true"] i { transform: translateX(20px); }
         .set-fader { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
-        .set-fader input[type=range] { flex: 1; }
+        /* ★ v172 — 색을 넣었다(저자: 「페이더 버튼의 색이 없어서 밋밋해」). 줄은 크기만큼 청으로 차오르고, 단추는 황금빛이다 —
+           홈 카드처럼 「청 비단에 금박」. --p 는 지금 크기(paintVol 이 준다). */
+        .set-fader input[type=range] { flex: 1; height: 10px; border-radius: 6px; cursor: pointer;
+            background: linear-gradient(90deg, #6F9CC2 0, var(--cheong) var(--p, 100%), #E4DCCD var(--p, 100%)); box-shadow: inset 0 1px 2px rgba(58,48,34,0.22); }
+        .set-fader input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; border: 3px solid #fff;
+            background: radial-gradient(circle at 34% 30%, #FFE6A0 0, #EDBC45 42%, #C98F1C 100%); box-shadow: 0 0 0 1.5px #C08A1E, 0 3px 8px rgba(58,48,34,0.32); }
+        .set-fader input[type=range]::-moz-range-thumb { width: 21px; height: 21px; border: 3px solid #fff; border-radius: 50%;
+            background: radial-gradient(circle at 34% 30%, #FFE6A0 0, #EDBC45 42%, #C98F1C 100%); box-shadow: 0 0 0 1.5px #C08A1E, 0 3px 8px rgba(58,48,34,0.32); }
+        .set-fader input[type=range]:active::-webkit-slider-thumb { transform: scale(1.1); }
         .set-fader.off { opacity: 0.38; pointer-events: none; }
         .set-num { flex: none; width: 42px; white-space: nowrap; text-align: right; font-size: 12px;
             font-weight: 700; color: var(--muted); }
@@ -1591,6 +1599,141 @@
         .r-card.turns { border-top-color: var(--jeok); }
         .r-card.time { border-top-color: var(--hwang-line); }
 
+
+        /* ══════════ ★★ v172 — 결과·총평에 디자인 넣기 ══════════
+           저자: 「아주 깔끔해졌는데, 뭔 디자인이 없어서 깔끔한 거임. 디자인을 넣어줘.」
+           한 가지 생각으로 묶었다 — **색 비단을 두른 한지 두루마리**. 홈 카드·단추의 「비단에 금박」이 여기까지 이어진다.
+             · 머리     쪽마다 색이 바뀌는 비단(황 별점 → 청 점검 → 흑 후기 → 적 점수 → 청 요소 → 황 총평). 아래 끝은 기와 처마처럼 둥근 단.
+                        호아랑이 종이 뒤에서 올라온다. 색이 바뀌므로 「다음 쪽으로 왔다」가 바로 보인다.
+             · 요소     연꽃 그림표 — 꽃잎 하나가 요소 하나. 잘할수록 꽃잎이 길고 짙다. 테두리는 「다 피면 이만큼」.
+             · 단계     점선 목록 대신 걸어온 길.
+             · 총평     줄 친 편지지에 도장. 도장 글은 「수고했어요」 — 잘잘못을 매기는 말이 아니라서 누구에게나 맞다.
+           ★ 점수는 여전히 다른 두 칸과 **같은 크기**다(v170, 저자). 색과 무늬만 얹었다.
+           무늬는 모두 이미 쓰던 문화포털 전통문양 다섯이고(공공누리 제1유형), 꽃·편지지·도장은 여기서 그린 것이다. */
+        :is(#rpResultOverlay, #freeFbOverlay) { --rc: var(--hwang); --rm: var(--mun-hwang); --ri: #3E2E06; }
+        #rpResultOverlay:is([data-page="1"], [data-page="4"]), #freeFbOverlay[data-page="1"] { --rc: var(--cheong); --rm: var(--mun-cheong); --ri: #fff; }
+        :is(#rpResultOverlay, #freeFbOverlay)[data-page="2"] { --rc: var(--heuk); --rm: var(--mun-heuk); --ri: #fff; }
+        :is(#rpResultOverlay, #freeFbOverlay)[data-page="3"] { --rc: var(--jeok); --rm: var(--mun-jeok); --ri: #fff; }
+        /* 가운데 쪽만 구르고, 머리와 단추는 늘 보인다(PC 도 폰과 같게) */
+        :is(#rpResultOverlay, #freeFbOverlay) > .lang-box { display: flex; flex-direction: column; overflow: hidden; padding: 0 22px 22px; isolation: isolate; background: linear-gradient(180deg, #FFFDF7 0, #FBF6E9 100%); }
+        :is(#rpResultOverlay, #freeFbOverlay) .res-page:not(.hidden) { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 0 -22px; padding: 2px 22px 12px; }
+        :is(#rpResultOverlay, #freeFbOverlay) :is(.rp-note, .res-dots, .res-actions) { flex: none; }
+        :is(#rpResultOverlay, #freeFbOverlay) > .lang-box::before { content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0.16; pointer-events: none;
+            background: var(--mun-hwang) right -74px bottom 58px / 250px no-repeat; }
+        /* 머리 — 색 비단 */
+        .res-top { position: relative; flex: none; margin: 0 -22px 22px; padding: 17px 46px 0; min-height: 57px; text-align: center; color: var(--ri); transition: background-color 0.35s;
+            background: var(--obang) top left / 100% 4px no-repeat, var(--rm) left -64px top 50% / 150px no-repeat, var(--rm) right -64px top 50% / 150px no-repeat, var(--rc); }
+        .res-top::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 0.5px); height: 10px; z-index: 1; pointer-events: none;
+            background: radial-gradient(circle at 50% 0, var(--rc) 0 8.4px, rgba(58,48,34,0.16) 9px, transparent 10px) 50% 0 / 20px 10px repeat-x; }
+        .res-top h2 { margin: 0 !important; padding: 0 0 14px; font-size: 19px; line-height: 1.3; font-weight: 900; color: inherit; text-wrap: balance; }
+        .res-peek { display: block; height: 92px; overflow: hidden; margin-top: -4px; }
+        .res-peek .result-ham { width: 122px; margin: -9px auto 0; animation: hamRise 0.62s cubic-bezier(0.2, 1.25, 0.35, 1) both; }
+        @keyframes hamRise { from { transform: translateY(96%); } to { transform: none; } }
+        :is(#rpResultOverlay, #freeFbOverlay)[data-page="1"] .res-peek, #rpResultOverlay[data-page="4"] .res-peek, #freeFbOverlay[data-page="3"] .res-peek { display: none; }
+        :is(#rpResultOverlay, #freeFbOverlay) > .lang-box > .ov-x { color: var(--ri); }
+        :is(#rpResultOverlay, #freeFbOverlay) > .lang-box > .ov-x:hover { background: rgba(255,255,255,0.22); }
+        :is(#rpResultOverlay, #freeFbOverlay) .res-dot { background: #E4DAC4; transition: width 0.25s, background 0.25s; }
+        :is(#rpResultOverlay, #freeFbOverlay) .res-dot.on { width: 22px; border-radius: 4px; background: var(--rc); }
+        /* 명패 — 네 귀를 둥글게 오려 낸 종이(별점 · 걸어온 길) */
+        .plq { position: relative; isolation: isolate; filter: drop-shadow(0 9px 14px rgba(58,48,34,0.13)); }
+        .plq::before, .plq::after { content: ""; position: absolute; z-index: -1; --n: 11px;
+            -webkit-mask: radial-gradient(circle at 0 0, transparent var(--n), #000 calc(var(--n) + 0.6px)) 0 0 / 51% 51% no-repeat, radial-gradient(circle at 100% 0, transparent var(--n), #000 calc(var(--n) + 0.6px)) 100% 0 / 51% 51% no-repeat,
+                radial-gradient(circle at 0 100%, transparent var(--n), #000 calc(var(--n) + 0.6px)) 0 100% / 51% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent var(--n), #000 calc(var(--n) + 0.6px)) 100% 100% / 51% 51% no-repeat;
+            mask: radial-gradient(circle at 0 0, transparent var(--n), #000 calc(var(--n) + 0.6px)) 0 0 / 51% 51% no-repeat, radial-gradient(circle at 100% 0, transparent var(--n), #000 calc(var(--n) + 0.6px)) 100% 0 / 51% 51% no-repeat,
+                radial-gradient(circle at 0 100%, transparent var(--n), #000 calc(var(--n) + 0.6px)) 0 100% / 51% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent var(--n), #000 calc(var(--n) + 0.6px)) 100% 100% / 51% 51% no-repeat; }
+        .plq::before { inset: 0; background: linear-gradient(135deg, #E7C262, #C8962F 50%, #E7C262); }
+        .plq::after { inset: 1.6px; background: #FFFEFA; }
+        /* ① 별점 */
+        .self-card { padding: 22px 14px 18px; }
+        .self-card .self-ask { margin: 0 0 4px; font-size: 16px; }
+        .self-card .self-stars { gap: 3px; margin: 12px 0 10px; }
+        .self-star { font-size: 44px; color: #F8EDCF; -webkit-text-stroke: 1.5px #D2A23A; }
+        .self-star.on { color: #F1BA31; -webkit-text-stroke-color: #B98216; animation: starPop 0.34s cubic-bezier(0.2, 1.7, 0.4, 1); }
+        @keyframes starPop { from { transform: scale(0.72) rotate(-14deg); } to { transform: none; } }
+        .self-card .self-word { margin: 0; }
+        /* ② 스스로 점검 — 줄마다 오방색 띠 */
+        .self-chk-row { --k: var(--cheong); --ks: var(--cheong-soft); background: #fff; border: 1.5px solid #E9E0CC; border-left: 5px solid var(--k); box-shadow: 0 7px 14px -12px rgba(58,48,34,0.55); }
+        .self-chk-row:nth-child(4n+2) { --k: var(--jeok); --ks: #F8E5E1; }
+        .self-chk-row:nth-child(4n+3) { --k: var(--hwang-line); --ks: var(--hwang-soft); }
+        .self-chk-row:nth-child(4n) { --k: var(--heuk); --ks: #E9E8E5; }
+        .self-chk-row .sc-ic { width: 34px; height: 34px; border-radius: 50%; background: var(--ks); }
+        .self-chk-row:nth-child(4n+2) .sc-ic svg { stroke: var(--jeok); } .self-chk-row:nth-child(4n+3) .sc-ic svg { stroke: #8A6410; } .self-chk-row:nth-child(4n) .sc-ic svg { stroke: var(--heuk); }
+        .self-chk-row .sc-nm { font-size: 14.5px; }
+        /* ③ 후기 — 줄 친 종이 */
+        .self-note { min-height: 150px; border: 1.5px solid #DCCB9F; border-radius: 6px 16px 6px 16px; padding: 5px 16px; line-height: 30px; font-size: 15px; box-shadow: 0 10px 20px -16px rgba(58,48,34,0.6);
+            background: repeating-linear-gradient(180deg, transparent 0 29px, #EADFC4 29px 30px) 0 5px local, #FFFEFA; }
+        .self-note:focus { border-color: #C8962F; background: repeating-linear-gradient(180deg, transparent 0 29px, #EADFC4 29px 30px) 0 5px local, #fff; }
+        /* ④ 점수 — 세 칸이 같은 크기, 색 비단에 금박 */
+        .r-card { --k: var(--cheong); position: relative; align-items: center; gap: 4px; padding: 10px 4px 12px; border: 0; border-radius: 15px; color: #fff; box-shadow: 0 10px 18px -13px rgba(40,30,16,0.85);
+            background: var(--mun-cheong) right -42px bottom -46px / 104px no-repeat, var(--k); }
+        .r-card.turns { --k: var(--jeok); background: var(--mun-jeok) right -42px bottom -46px / 104px no-repeat, var(--k); }
+        .r-card.time { --k: var(--hwang); color: #3E2E06; background: var(--mun-hwang) right -42px bottom -46px / 104px no-repeat, var(--k); }
+        .r-card .r-ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.18); }
+        .r-card.time .r-ico { background: rgba(255,255,255,0.5); }
+        .r-card .r-ico .ic { width: 17px; height: 17px; }
+        .r-card .r-label { color: inherit; opacity: 0.92; }
+        .r-card .r-inner { color: inherit; text-shadow: 1.5px 0 0 var(--k), -1.5px 0 0 var(--k), 0 1.5px 0 var(--k), 0 -1.5px 0 var(--k); }
+        /*   걸어온 길 */
+        .res-road { padding: 15px 16px 12px; text-align: left; }
+        .res-road .rp-abc { justify-content: flex-start; margin: 0 0 12px !important; padding: 0 0 11px !important; border: 0 !important; border-bottom: 1.5px dashed #E3D3AC !important; border-radius: 0 !important; background: none !important; font-size: 14px; line-height: 1.35; text-align: left; }
+        .res-road .abc-badge { flex: none; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; box-shadow: 0 0 0 2.5px rgba(200,150,47,0.28); }
+        .res-road .result-stages { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; gap: 0; }
+        .res-road .result-stages > div { position: relative; display: grid; grid-template-columns: 25px minmax(0, 1fr); column-gap: 11px; align-items: start; padding: 0 0 13px !important; text-indent: 0 !important; font-size: 14px; line-height: 1.4; }
+        .res-road .result-stages > div:last-child { padding-bottom: 0 !important; }
+        .res-road .result-stages > div:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: -1px; width: 3px; border-radius: 2px; background: repeating-linear-gradient(180deg, #D9CDB2 0 4px, transparent 4px 8px); }
+        .res-road .result-stages > .ok:has(+ .ok)::before { background: var(--cheong) !important; }
+        .res-road .st-mk { width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; line-height: 1; background: #fff; border: 1.8px dashed #C9BC9F; color: #A89B80; }
+        .res-road .ok .st-mk { background: var(--cheong); border: 0; color: #fff; box-shadow: 0 0 0 3px var(--cheong-soft); }
+        .res-road .st-tx { padding-top: 2px; }
+        .res-road .st-tx b { font-weight: 800; }
+        .res-road .st-tx i { font-style: normal; font-weight: 400; color: var(--muted); }
+        /* ⑤ 요소 — 연꽃 그림표와 줄 */
+        .idc-bloom { flex: none; display: none; margin: 0 auto 8px; text-align: center; }
+        .idc-bloom.on { display: block; }
+        .idc-bloom > svg { display: block; width: min(100%, 268px); height: auto; margin: 0 auto; overflow: visible; }
+        .bl-way { fill: #FBF5E4; stroke: #E6D8B6; stroke-width: 1; }
+        .bl-pt { transform-origin: 0 0; animation: bloom 0.62s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+        @keyframes bloom { from { transform: scale(0.15); opacity: 0; } to { transform: none; opacity: 1; } }
+        .bl-pt.hi { fill: var(--cheong); } .bl-pt.mid { fill: var(--hwang); stroke: var(--hwang-line); } .bl-pt.lo { fill: #F2CDC5; stroke: #D98F84; }
+        .bl-vein { stroke: rgba(255,255,255,0.38); stroke-width: 1.1; fill: none; } .bl-pt.mid + .bl-vein { stroke: rgba(120,86,10,0.28); }
+        .bl-ic { fill: none; stroke: #A89B80; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .bl-ic.hi { stroke: #fff; } .bl-ic.mid { stroke: #4D3909; } .bl-ic.lo { stroke: var(--jeok-deep); }
+        .bl-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
+        .bl-key span { display: inline-flex; align-items: center; gap: 5px; } .bl-key span::before { content: ""; width: 8px; height: 14px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: var(--cheong); }
+        .bl-key .mid::before { background: var(--hwang); height: 12px; } .bl-key .lo::before { background: #F2CDC5; box-shadow: inset 0 0 0 1px #D98F84; height: 9px; }
+        .idc-row { background: #fff; border: 1.5px solid #E9E0CC; border-radius: 14px; box-shadow: 0 7px 14px -13px rgba(58,48,34,0.6); }
+        .idc-row.g-hi { background: linear-gradient(90deg, #E8F0F7, #FFFFFF 62%); border-color: #C8D8E6; }
+        .idc-row.g-mid { background: linear-gradient(90deg, #FEF5DB, #FFFFFF 62%); border-color: #EFDCA6; }
+        .idc-row.g-lo { background: linear-gradient(90deg, #FCEBE7, #FFFFFF 62%); border-color: #ECCBC4; }
+        .idc-row.g-na { background: #FAF7EF; box-shadow: none; }
+        .idc-mk { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .idc-seal { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #EDE7D9; color: #A89B80; }
+        .idc-seal .ic { width: 20px; height: 20px; }
+        .g-hi .idc-seal { background: var(--cheong); color: #fff; box-shadow: 0 0 0 3px rgba(31,79,122,0.14); }
+        .g-mid .idc-seal { background: var(--hwang); color: #4D3909; box-shadow: 0 0 0 3px rgba(242,200,88,0.28); }
+        .g-lo .idc-seal { background: #fff; color: var(--jeok); box-shadow: inset 0 0 0 1.8px #D98F84, 0 0 0 3px rgba(176,58,52,0.09); }
+        .idc-mk .idc-grade { min-width: 44px; padding: 0; border: 0; background: none; font-size: 12px; }
+        .idc-mk .idc-grade.hi { color: var(--cheong); } .idc-mk .idc-grade.mid { color: #7A5A0C; } .idc-mk .idc-grade.lo { color: var(--jeok-deep); } .idc-mk .idc-grade.na { color: var(--muted); }
+        .idc-head { justify-content: center; margin: 0 0 6px; }
+        .idc-head .idc-h-title { font-size: 14px; color: var(--ink); }
+        /* ⑥ 총평 — 편지 */
+        .rev-head { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 12px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
+        .rev-head::before, .rev-head::after { content: ""; flex: 0 1 34px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #D2A23A); } .rev-head::after { transform: scaleX(-1); }
+        .rev-paper { position: relative; padding: 16px 18px 96px; border-radius: 5px 20px 5px 20px; border: 1.5px solid #DCCB9F; text-align: left;
+            background: linear-gradient(90deg, transparent 0 8px, rgba(176,58,52,0.28) 8px 9px, transparent 9px 11px, rgba(176,58,52,0.28) 11px 12px, transparent 12px), #FFFDF4; box-shadow: 0 16px 26px -20px rgba(58,48,34,0.75); }
+        .rev-paper .rev-body { padding: 0 0 0 4px; border-radius: 0; max-height: none; overflow: visible; font-size: 15px; line-height: 30px;
+            background: repeating-linear-gradient(180deg, transparent 0 29px, #E9DDC0 29px 30px); }
+        .rev-paper .fb-hint { position: absolute; left: 22px; bottom: 34px; width: calc(100% - 132px); margin: 0; font-size: 12px; }
+        .rev-stamp { position: absolute; right: 14px; bottom: 9px; width: 78px; height: 78px; transform: rotate(-11deg); opacity: 0; pointer-events: none; }
+        .rev-stamp svg { display: block; width: 100%; height: 100%; font-family: "GmarketHangul", "GmarketSans", sans-serif; }
+        .rev-body[data-fb-ko] ~ .rev-stamp { opacity: 0.9; animation: stampDown 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) 0.5s both; }
+        @keyframes stampDown { from { opacity: 0; transform: rotate(-11deg) scale(1.9); } to { opacity: 0.9; transform: rotate(-11deg) scale(1); } }
+        /* 지난 대화의 복습 카드도 같은 꼴 */
+        .hist-item .hlrn { border: 1.5px solid #E9DDC0; background: #FFFEFA; }
+        .hist-item .hlrn-rv { background: #FFFDF4; border: 1px solid #E6D8B4; border-left: 4px double rgba(176,58,52,0.4); border-radius: 4px 14px 4px 14px; font-size: 13.5px; line-height: 1.75; }
+        .hist-item .hlrn .idc-row { padding: 9px 10px; margin-top: 6px; } .hist-item .hlrn .idc-mk { flex: none; width: 58px; }
+        .hist-item .hlrn .idc-seal { width: 32px; height: 32px; } .hist-item .hlrn .idc-seal .ic { width: 18px; height: 18px; }
+        @media (prefers-reduced-motion: reduce) { .res-peek .result-ham, .self-star.on, .bl-pt, .rev-body[data-fb-ko] ~ .rev-stamp { animation: none; } }
+
         /* ── 소개 팝업: 통통 튀는 호아랑 + 이모지 표정 ── */
         .intro-ham-wrap { position: relative; width: 130px; height: 128px; margin: 0 auto 2px; }
         .intro-ham { width: 108px; display: block; margin: 14px auto 0; transform-origin: 50% 100%; animation: introBounce 1.15s ease-in-out infinite; }
@@ -1814,9 +1957,10 @@
         .home-sub { font-size: 16px; color: var(--muted); margin: 0; line-height: 1.5; font-weight: 700; }
         /* ★★ v170 — 카드 셋은 **색 비단에 금박**이다. 상호작용 대화 능력 = 청(구름) · 주제 대화 = 적(연꽃) · 자유 대화 = 황(빛살).
            이름만 크게 둔다 — 아래 설명 한 줄은 뺐다(저자). 이름은 **한 줄**이고 셋의 글씨 크기가 같다(--hc-fs, fitCards 가 정한다).
+           ★ v172 — 높이 76 → 62px, 글씨 18 → 22px(저자: 「세로 폭을 조금 더 줄이고 글자는 더 크게」). 이름이 긴 언어는 한 줄에 드는 만큼만 커진다.
            무늬는 이름이 끝난 자리(--tx)부터 드러난다 — 이름이 긴 언어에서도 글씨와 무늬가 겹치지 않는다. */
-        .home-card { width: calc(100% - 28px); margin-left: auto; margin-right: auto; min-height: 76px; display: flex; align-items: center; gap: 14px; text-align: left;
-            border: 0; border-radius: 18px; padding: 10px 40px 10px 11px; cursor: pointer; position: relative; overflow: hidden;
+        .home-card { width: calc(100% - 28px); margin-left: auto; margin-right: auto; min-height: 62px; display: flex; align-items: center; gap: 13px; text-align: left;
+            border: 0; border-radius: 17px; padding: 8px 22px 8px 9px; cursor: pointer; position: relative; overflow: hidden;
             --c: var(--cheong); --c0: rgba(31,79,122,0); --m: var(--mun-cheong);
             background-color: var(--c); color: #fff; background-image: linear-gradient(90deg, var(--c) max(100% - 132px, var(--tx, 0px)), var(--c0) max(100% - 78px, var(--tx, 0px) + 40px)), var(--m); background-repeat: no-repeat;
             background-size: 100% 100%, 148px; background-position: center, right -42px center; box-shadow: 0 10px 22px -14px rgba(40,30,16,0.75);
@@ -1825,20 +1969,21 @@
         .home-card.hc-free { --c: var(--hwang); --c0: rgba(242,200,88,0); --m: var(--mun-hwang); color: #3E2E06; }
         .home-card:hover { transform: translateY(-2px); }
         .home-card:active { transform: scale(0.985); }
-        /* ★ v170 — 첫 화면이 눈앞에 나오는 순간 카드 셋이 **아래에서 위로 딱·딱·딱** 올라온다(저자). 셋을 합쳐 0.5초다 —
-           한 장에 0.26초, 0.12초씩 늦게 출발한다(0 → 0.12 → 0.24). 끝에서 살짝 넘쳤다 돌아와 「딱」 맞는 느낌을 준다.
+        /* ★ v170 — 첫 화면이 눈앞에 나오는 순간 카드 셋이 **아래에서 위로 딱·딱·딱** 올라온다(저자).
+           ★ v172 — 속도를 절반으로 늦췄다(저자). 셋을 합쳐 1초다 — 한 장에 0.52초, 0.24초씩 늦게 출발한다(0 → 0.24 → 0.48).
+           끝에서 살짝 넘쳤다 돌아와 「딱」 맞는 느낌을 준다.
            언제 도는지는 bindHomeRise 가 정한다. 인트로 영상이 걷히는 중이면 그만큼(--rise-wait) 기다렸다 시작한다. */
         @keyframes cardRise { 0% { opacity: 0; transform: translateY(84px); } 40% { opacity: 1; } 70% { transform: translateY(-5px); } 100% { opacity: 1; transform: none; } }
-        .home-screen.rise .home-card { animation: cardRise 0.26s cubic-bezier(.25,.8,.35,1) var(--rise-wait, 0s) backwards; }
-        .home-screen.rise .hc-rp { animation-delay: calc(var(--rise-wait, 0s) + 0.12s); }
-        .home-screen.rise .hc-free { animation-delay: calc(var(--rise-wait, 0s) + 0.24s); }
+        .home-screen.rise .home-card { animation: cardRise 0.52s cubic-bezier(.25,.8,.35,1) var(--rise-wait, 0s) backwards; }
+        .home-screen.rise .hc-rp { animation-delay: calc(var(--rise-wait, 0s) + 0.24s); }
+        .home-screen.rise .hc-free { animation-delay: calc(var(--rise-wait, 0s) + 0.48s); }
         @media (max-width: 999px) { .home-screen.rise { overflow: hidden; } }      /* 아래에서 올라오는 동안 화면이 밀려 내려가지 않게 */
         @media (prefers-reduced-motion: reduce) { .home-screen.rise .home-card { animation: none; } }
-        .hc-emoji { font-size: 34px; line-height: 1; flex-shrink: 0; width: 54px; height: 54px; border-radius: 15px;
+        .hc-emoji { font-size: 30px; line-height: 1; flex-shrink: 0; width: 46px; height: 46px; border-radius: 13px;
             display: flex; align-items: center; justify-content: center; background-color: #FFFDF6; }
         .hc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-        .hc-title { font-size: var(--hc-fs, 18px); font-weight: 900; letter-spacing: -0.2px; line-height: 1.28; white-space: nowrap; --h: var(--c); }
-        @media (max-width: 350px) { .home-card { gap: 11px; padding-right: 26px; } .home-card .hc-emoji { width: 48px; height: 48px; } }   /* 화면을 크게 보는 폰 — 이름에 자리를 더 준다 */
+        .hc-title { font-size: var(--hc-fs, 22px); font-weight: 900; letter-spacing: -0.3px; line-height: 1.28; white-space: nowrap; --h: var(--c); }
+        @media (max-width: 350px) { .home-card { gap: 10px; padding-right: 16px; } .home-card .hc-emoji { width: 42px; height: 42px; } }   /* 화면을 크게 보는 폰 — 이름에 자리를 더 준다 */
         .home-credit { margin-top: 3px; line-height: 1.25; }
 
         /* ── 홈 버튼(🏠) — 대화 화면 좌상단 (기본 .lang-btn은 right 고정이라 left로 덮어씀) ── */
@@ -1969,14 +2114,20 @@
         /* 말풍선 + 캐릭터를 세로로 묶어 가운데 정렬 → 말풍선이 머리 바로 위에 붙는다 */
         /* ★ v170 — 호아랑은 **남는 자리만큼** 커지고 줄어든다.
            예전에는 폭으로 크기를 못 박아, 낮은 화면이나 긴 말풍선에서 아래 단추를 밀어냈다. */
-        .hv-stage-slot { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-            width: 100%; min-height: 0; padding: 4px 14px 6px; box-sizing: border-box; }
-        .hv-stage-slot .stage { flex: 1 1 0; min-height: 0; width: 100%; max-width: 380px; aspect-ratio: auto; container-type: size; }
-        .hv-stage-slot .stage .hamster-wrap { width: min(58vw, 30vh); }
-        @supports (width: 1cqh) { .hv-stage-slot .stage .hamster-wrap { width: min(80cqw, 90cqh, 290px); } }
+        /* ★★ v172 — 말풍선은 호아랑 **바로 위**에 붙는다(저자: 「너무 위에 떠 있어서 보기 불편함」).
+           까닭이 둘이었다. ㄱ) 말풍선은 위에 붙어 있고 호아랑은 남은 칸의 **가운데**에 섰다 → 화면이 길수록 사이가 벌어졌다.
+             ㄴ) 호아랑 그림(900×900)은 위쪽 13%가 빈칸이다.
+           이제 둘을 한 덩어리로 묶어 **아래에 세운다.** 남는 자리는 말풍선 위로 간다. 말이 길어지면 말풍선이 위로 자라고,
+           호아랑은 제자리에 서 있다가 자리가 모자랄 때만 작아진다. --hw 는 호아랑의 폭, 빈칸 12.5%는 위로 밀어 없앤다. */
+        .hv-stage-slot { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+            width: 100%; min-height: 0; padding: 4px 14px 8px; box-sizing: border-box; }
+        .hv-stage-slot .stage { flex: 0 1 calc(min(84vw, 330px) * 0.86); min-height: 0; width: 100%; max-width: 380px; aspect-ratio: auto; container-type: size;
+            align-items: flex-start; overflow: visible; }
+        .hv-stage-slot .stage .hamster-wrap { --hw: min(58vw, 30vh); width: var(--hw); top: calc(var(--hw) * -0.125); }
+        @supports (width: 1cqh) { .hv-stage-slot .stage .hamster-wrap { --hw: min(92cqw, 116cqh, 330px); } }
         .hv-stage-slot .stage .stage-glow { opacity: 0.55; background: radial-gradient(circle at 50% 60%, rgba(111,167,156,0.42), transparent 72%); }
         /* 호아랑 말풍선 — 캐릭터 '머리 위'에 뜨고 꼬리는 아래(캐릭터)를 향한다 */
-        .hv-caption { align-self: center; max-width: min(88%, 560px); margin: 0 0 4px; background: #fff; color: var(--ink);
+        .hv-caption { align-self: center; max-width: min(88%, 560px); margin: 0 0 15px; background: #fff; color: var(--ink);
             font-size: var(--t-ko-m); font-weight: 700; line-height: 1.5; text-align: center; text-wrap: balance; padding: 12px 18px; border-radius: 18px;
             border: 1.5px solid #A9C4BB;
             box-shadow: 0 8px 20px -14px rgba(58,48,34,0.55); position: relative; opacity: 0; transform: translateY(-6px);
@@ -2072,7 +2223,7 @@
               overflow: hidden !important; white-space: nowrap !important; text-indent: 3em !important;
               color: transparent !important; text-shadow: none !important; }
         /* 홈 카드 — 로드아이콘(움직이는 아이콘, 계속 움직임)은 밝은 타일 위에. 요소 배우기 = 사다리 · 주제 대화 = 두 사람 · 자유 대화 = 말풍선(…) */
-        .hc-emoji.hc-lord img { width: 44px; height: 44px; display: block; }
+        .hc-emoji.hc-lord img { width: 38px; height: 38px; display: block; }
         /* ── ★★ v170 — 갤럭시·아이폰 (폭 560px 아래) ──
            재어 본 화면(CSS px): 갤럭시 S24 360×732(크롬 주소창이 있으면 668) · S24 울트라 384×785 · A54 360×712
                                아이폰 SE 375×647 · 13 미니 375×(812−50) · 15 393×(852−59) · 16 프로 맥스 440×(956−62)
@@ -2099,17 +2250,11 @@
             #rpResultOverlay .res-page::before, #freeFbOverlay .res-page::before { content: ""; flex: 1 1 0; }
             #rpResultOverlay .res-page::after, #freeFbOverlay .res-page::after { content: ""; flex: 3 1 0; }
             .rev-body { max-height: none; }
-            /* 결과 — 호아랑은 줄이고, 요소별 판정 쪽에서는 자리를 내준다(아홉 줄이다) */
-            #rpResultOverlay .result-ham, #freeFbOverlay .result-ham { width: clamp(96px, 18vh, 136px); margin-bottom: 4px; }
-            /* 점수 쪽 — 유형과 단계를 한 칸에 모은다 */
-            #rpResultOverlay .rp-abc { justify-content: flex-start; text-align: left; margin: 0; padding: 12px 14px 10px; line-height: 1.35;
-                background: var(--baek); border: 1.5px solid var(--baek-line); border-bottom: 0; border-radius: 14px 14px 0 0; }
-            #rpResultOverlay .abc-badge { flex: none; }
-            #rpResultOverlay .result-stages { margin: 0; padding: 12px 14px; background: var(--baek);
-                border: 1.5px solid var(--baek-line); border-radius: 14px; }
-            #rpResultOverlay .rp-abc:not([hidden]) + .result-stages { padding-top: 0; border-top: 0; border-radius: 0 0 14px 14px; }
-            #rpResultOverlay .result-stages div { padding-left: 1.3em; text-indent: -1.3em; }      /* 두 줄이 되면 글자 아래에 맞춘다 */
-            :is(#rpResultOverlay, #freeFbOverlay)[data-page="1"] .result-ham, #rpResultOverlay[data-page="4"] .result-ham, #freeFbOverlay[data-page="3"] .result-ham { display: none; }
+            /* ★ v172 — 결과: 색 비단 머리가 화면 끝까지 닿는다 */
+            :is(#rpResultOverlay, #freeFbOverlay) > .lang-box { padding-top: 0; }
+            .res-top { margin: 0 -16px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); }
+            :is(#rpResultOverlay, #freeFbOverlay) .res-page:not(.hidden) { margin: 0 -16px; padding: 2px 16px 6px; }
+            #rpResultOverlay .result-cards { margin-bottom: 14px; }
             .self-chk { gap: 7px; margin-top: 8px; }
             .self-chk-row { padding: 9px 11px; gap: 7px 10px; }
             #rpResultOverlay .idc-list, #freeFbOverlay .idc-list { margin-bottom: 4px; }
@@ -2136,7 +2281,7 @@
 </head>
 <body data-screen="home"><!-- 화면 상태: home | chat | feedback (방안 A: 홈+대화 분리) -->
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><!-- 아이콘: Lucide (ISC) — 선 굵기·모서리는 앱 팔레트에 맞춰 CSS에서 지정 --><symbol id="ic-ladder" viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M7 8h10M7 13h10M7 18h10"/></symbol><symbol id="ic-idc-move" viewBox="0 0 24 24"><path d="M3 5h9v7H7l-4 3z"/><path d="M21 11h-6v7h4l2 2z"/></symbol><symbol id="ic-idc-topic" viewBox="0 0 24 24"><path d="M21 6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2l4 4v-4h6a3 3 0 0 0 3-3z"/><circle cx="8.5" cy="9.5" r=".6"/><circle cx="12" cy="9.5" r=".6"/><circle cx="15.5" cy="9.5" r=".6"/></symbol><symbol id="ic-idc-turn" viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></symbol><symbol id="ic-idc-repair" viewBox="0 0 24 24"><path d="M3 12h5M16 12h5"/><path d="M10 8l4 8M14 8l-4 8"/></symbol><symbol id="ic-idc-strategy" viewBox="0 0 24 24"><path d="M4 18c0-6 4-9 8-9h6l-3-3M18 9l-3 3"/><path d="M10 20h-6"/></symbol><symbol id="ic-idc-listen" viewBox="0 0 24 24"><path d="M4 5h10v7H8l-4 3z"/><path d="M17 7c1.5 1.5 1.5 4 0 5.5M20 5c2.5 2.5 2.5 7 0 9.5"/></symbol><symbol id="ic-idc-context" viewBox="0 0 24 24"><path d="M3 4h8v6H6l-3 2z"/><path d="M21 11h-11v8h7l4 3z"/></symbol><symbol id="ic-idc-stage" viewBox="0 0 24 24"><path d="M3 20h4v-4h5v-4h5V8h4"/></symbol><symbol id="ic-idc-nonverbal" viewBox="0 0 24 24"><path d="M4 6h4M12 6h4M20 6v3M20 13v1M4 6v8l3 3M11 17h6" stroke-dasharray="3 2.6"/></symbol><symbol id="ic-topic" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol><symbol id="ic-free" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /> <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></symbol><symbol id="ic-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="ic-hint" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /> <path d="M9 18h6" /> <path d="M10 22h4" /></symbol><symbol id="ic-video" viewBox="0 0 24 24"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /> <rect x="2" y="6" width="14" height="12" rx="2" /></symbol><symbol id="ic-chat" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></symbol><symbol id="ic-sound" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="ic-mute" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <line x1="22" x2="16" y1="9" y2="15" /> <line x1="16" x2="22" y1="9" y2="15" /></symbol><symbol id="ic-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol><symbol id="ic-name" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol><symbol id="ic-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol><symbol id="ic-voice" viewBox="0 0 24 24"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></symbol><symbol id="ic-ear" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="ic-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /> <path d="M12 18h.01" /></symbol><symbol id="ic-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /> <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="ic-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol><symbol id="ic-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
-<symbol id="ic-dice" viewBox="0 0 24 24"><rect width="12" height="12" x="2" y="10" rx="2" ry="2" /> <path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6" /> <path d="M6 18h.01" /> <path d="M10 14h.01" /> <path d="M15 6h.01" /> <path d="M18 9h.01" /></symbol><symbol id="ic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></symbol><symbol id="ic-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol><symbol id="ic-tone" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol><symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="ic-plan" viewBox="0 0 24 24"><path d="M13 5h8" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="m3 17 2 2 4-4" /> <path d="m3 7 2 2 4-4" /></symbol><symbol id="ic-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /> <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /> <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /> <path d="M4 22h16" /> <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /> <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="ic-share" viewBox="0 0 24 24"><path d="M12 3v13M12 3l-4 4M12 3l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.4 2"/></symbol><symbol id="ic-dice" viewBox="0 0 24 24"><rect width="12" height="12" x="2" y="10" rx="2" ry="2" /> <path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6" /> <path d="M6 18h.01" /> <path d="M10 14h.01" /> <path d="M15 6h.01" /> <path d="M18 9h.01" /></symbol><symbol id="ic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></symbol><symbol id="ic-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol><symbol id="ic-tone" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol><symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="ic-plan" viewBox="0 0 24 24"><path d="M13 5h8" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="m3 17 2 2 4-4" /> <path d="m3 7 2 2 4-4" /></symbol><symbol id="ic-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /> <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /> <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /> <path d="M4 22h16" /> <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /> <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="ic-share" viewBox="0 0 24 24"><path d="M12 3v13M12 3l-4 4M12 3l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
         <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
         <symbol id="ic-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
         <symbol id="ic-school" viewBox="0 0 24 24"><path d="m4 6 8-4 8 4-8 4z"/><path d="M6 10v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M20 7v6"/></symbol>
@@ -2463,12 +2608,12 @@
 <div class="lang-overlay hidden" id="rpResultOverlay">
     <div class="lang-box consent-box">
         <button type="button" class="ov-x" id="rpResultX">✕</button>
-        <!-- 듀오링고식 완료 화면: 호아랑 등장 + 통계 카드 -->
-        <img class="result-ham" src="/static/hamster.png?v=102" alt="호아랑">
-        <h2 id="rpResultTitleEl" style="margin-bottom:10px;">🏆</h2>
+        <!-- ★ v172 — 머리: 쪽마다 색이 바뀌는 비단. 호아랑이 종이 뒤에서 올라온다 -->
+        <div class="res-top"><h2 id="rpResultTitleEl">🏆</h2><span class="res-peek"><img class="result-ham" src="/static/ham_greet.png?v=145" alt=""></span></div>
         <!-- ① 자기 성찰 — 남이 매기기 전에 스스로 돌아본다.
              자기 평가와 실제 수행의 차이 자체가 연구 자료가 된다(5장). -->
         <div class="res-page" id="resPage0">
+            <div class="self-card plq">
             <p class="self-ask" id="selfAskEl"></p>
             <div class="self-stars" id="selfStars" role="radiogroup">
                 <button type="button" class="self-star" data-v="1">★</button>
@@ -2478,6 +2623,7 @@
                 <button type="button" class="self-star" data-v="5">★</button>
             </div>
             <p class="self-word" id="selfWordEl"></p>
+            </div>
         </div>
         <!-- ② 요소 자가 점검 (v141) — 〈표 33〉의 요소를 학습자가 **스스로** 체크한다.
              ★ 왜 AI 판정보다 앞에 두나
@@ -2500,12 +2646,14 @@
         </div>
         <div class="res-page hidden" id="resPage3">
         <div class="result-cards">
-            <div class="r-card score"><div class="r-label" id="rcScoreLbl"></div><div class="r-inner" id="rcScoreVal">0</div></div>
-            <div class="r-card turns"><div class="r-label" id="rcTurnsLbl"></div><div class="r-inner" id="rcTurnsVal">0</div></div>
-            <div class="r-card time"><div class="r-label" id="rcTimeLbl"></div><div class="r-inner" id="rcTimeVal">0:00</div></div>
+            <div class="r-card score"><span class="r-ico"><svg class="ic"><use href="#ic-trophy"></use></svg></span><div class="r-label" id="rcScoreLbl"></div><div class="r-inner" id="rcScoreVal">0</div></div>
+            <div class="r-card turns"><span class="r-ico"><svg class="ic"><use href="#ic-chat"></use></svg></span><div class="r-label" id="rcTurnsLbl"></div><div class="r-inner" id="rcTurnsVal">0</div></div>
+            <div class="r-card time"><span class="r-ico"><svg class="ic"><use href="#ic-clock"></use></svg></span><div class="r-label" id="rcTimeLbl"></div><div class="r-inner" id="rcTimeVal">0:00</div></div>
         </div>
+        <div class="res-road plq" id="resRoad">
         <div class="rp-abc" id="rpAbcRow" hidden><span id="rpAbcBadge"></span><span id="rpAbcText"></span></div>
         <div class="result-stages" id="rpResultStages"></div>
+        </div>
         </div><!-- /카드1 -->
         <div class="res-page hidden" id="resPage4">
         <!-- 상호작용 대화 능력(IDC) 점검 — 모형의 '점검·성찰' 국면.
@@ -2515,12 +2663,13 @@
             <span class="idc-h-title" id="idcTitleEl"></span>
             <span class="idc-h-sub" id="idcSubEl"></span>
         </div>
+        <div class="idc-bloom" id="rpBloom"></div>
         <div class="idc-list" id="rpIdcList"></div>
         </div><!-- /카드2 -->
         <!-- ④ 총평 — 등급표가 못 담는 것을 선생님의 말로 -->
         <div class="res-page hidden" id="resPage5">
             <p class="rev-head" id="revHeadEl"></p>
-            <div class="rev-body" id="rpReviewEl"></div>
+            <div class="rev-paper"><div class="rev-body" id="rpReviewEl"></div><div class="rev-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="#B7352E"><circle cx="50" cy="50" r="46" stroke-width="3.4"/><circle cx="50" cy="50" r="40.5" stroke-width="1.2"/></g><g fill="#B7352E"><g transform="translate(50 21)"><circle r="2"/><circle cy="-4.6" r="2.3"/><circle cx="4.4" cy="-1.4" r="2.3"/><circle cx="2.7" cy="3.7" r="2.3"/><circle cx="-2.7" cy="3.7" r="2.3"/><circle cx="-4.4" cy="-1.4" r="2.3"/></g><text x="50" y="48" text-anchor="middle" font-size="20.5" font-weight="900" letter-spacing="1.5">수고</text><text x="50" y="69" text-anchor="middle" font-size="20.5" font-weight="900">했어요</text><circle cx="34" cy="80" r="1.6"/><circle cx="50" cy="83" r="1.6"/><circle cx="66" cy="80" r="1.6"/></g></svg></div></div>
         </div><!-- /카드4 -->
         <p class="rp-note" id="rpSavedNoteEl" style="text-align:center;"></p>
         <div class="res-dots"><span class="res-dot on"></span><span class="res-dot"></span><span class="res-dot"></span><span class="res-dot"></span><span class="res-dot"></span><span class="res-dot"></span></div>
@@ -2569,11 +2718,11 @@
 <div class="lang-overlay hidden" id="freeFbOverlay">
     <div class="lang-box consent-box">
         <button type="button" class="ov-x" id="freeFbX">✕</button>
-        <img class="result-ham" src="/static/hamster.png?v=102" alt="호아랑">
-        <h2 id="freeFbTitleEl" style="margin:6px 0;"></h2>
+        <div class="res-top"><h2 id="freeFbTitleEl"></h2><span class="res-peek"><img class="result-ham" src="/static/ham_greet.png?v=145" alt=""></span></div>
         <!-- 주제 대화와 같이 세 장으로 나눈다. 한 장에 다 쏟으면 아무것도 안 읽힌다.
              기능 단계가 없으므로 ① 자기 성찰 ② 상호작용 대화 능력 ③ 총평 세 장이다. -->
         <div class="res-page" id="freePage0">
+            <div class="self-card plq">
             <p class="self-ask" id="fSelfAskEl"></p>
             <div class="self-stars" id="fSelfStars" role="radiogroup">
                 <button type="button" class="self-star" data-v="1">★</button>
@@ -2583,6 +2732,7 @@
                 <button type="button" class="self-star" data-v="5">★</button>
             </div>
             <p class="self-word" id="fSelfWordEl"></p>
+            </div>
         </div>
         <!-- 자유 대화도 같은 차례다 (v141). 주제 대화에만 두면
              〈표 40〉의 변형 운용(개별 연습을 교실 밖으로)에서 자유 대화 쪽 성찰이 통째로 빈다. -->
@@ -2601,11 +2751,12 @@
                 <span class="idc-h-title" id="freeIdcTitle"></span>
                 <span class="idc-h-sub" id="freeIdcSub"></span>
             </div>
+            <div class="idc-bloom" id="freeBloom"></div>
             <div class="idc-list" id="freeIdcList"></div>
         </div>
         <div class="res-page hidden" id="freePage4">
             <p class="rev-head" id="fRevHeadEl"></p>
-            <div class="rev-body" id="freeReviewEl"></div>
+            <div class="rev-paper"><div class="rev-body" id="freeReviewEl"></div><div class="rev-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="#B7352E"><circle cx="50" cy="50" r="46" stroke-width="3.4"/><circle cx="50" cy="50" r="40.5" stroke-width="1.2"/></g><g fill="#B7352E"><g transform="translate(50 21)"><circle r="2"/><circle cy="-4.6" r="2.3"/><circle cx="4.4" cy="-1.4" r="2.3"/><circle cx="2.7" cy="3.7" r="2.3"/><circle cx="-2.7" cy="3.7" r="2.3"/><circle cx="-4.4" cy="-1.4" r="2.3"/></g><text x="50" y="48" text-anchor="middle" font-size="20.5" font-weight="900" letter-spacing="1.5">수고</text><text x="50" y="69" text-anchor="middle" font-size="20.5" font-weight="900">했어요</text><circle cx="34" cy="80" r="1.6"/><circle cx="50" cy="83" r="1.6"/><circle cx="66" cy="80" r="1.6"/></g></svg></div></div>
         </div>
         <div class="res-dots" id="freeDots"><span class="res-dot on"></span><span class="res-dot"></span><span class="res-dot"></span><span class="res-dot"></span><span class="res-dot"></span></div>
         <div class="res-actions">
@@ -2744,7 +2895,7 @@
         <h2 id="srcTitleEl"></h2>
         <div class="src-list">
             <div class="src-row"><span class="src-k">글꼴</span><span class="src-v">지마켓 산스 (G마켓)</span></div>
-            <div class="src-row"><span class="src-k">배경음</span><span class="src-v">「Tong tong(통통)」·「How are you」 — 가야금 서예지<br>공유마당 (KOGL 제1유형)</span></div>
+            <div class="src-row"><span class="src-k">배경음</span><span class="src-v">「단화」 — 이수지 작곡<br>공유마당 (기증저작물)<br>「Tong tong(통통)」·「How are you」 — 가야금 서예지<br>공유마당 (KOGL 제1유형)</span></div>
             <div class="src-row"><span class="src-k">효과음</span><span class="src-v">「전통악기 징」 — (재)전주정보문화산업진흥원<br>공유마당 (KOGL 제1유형)</span></div>
             <div class="src-row"><span class="src-k">문양</span><span class="src-v">문화포털 전통문양 — 한국문화정보원 (<a href="https://www.culture.go.kr/" target="_blank" rel="noopener">culture.go.kr</a>, 공공누리 제1유형)<br>구름문 · 연화문수막새 · 수막새 · 백자떡살 · 직지사 대웅전 천장을 단추에 맞게 고쳐 씀 · <a href="/static/munyang/SOURCE.txt" target="_blank" rel="noopener">자세히</a></span></div>
             <div class="src-row"><span class="src-k">아이콘</span><span class="src-v">Lucide (ISC License)</span></div>
@@ -3057,8 +3208,8 @@
     <button type="button" class="outro-skip" id="outroSkip"></button>
 </div>
 
-<!-- 배경음악(BGM) — 홈 화면. 곡은 열 때마다 무작위로 하나 고른다(HOME_BGM 참고).
-     ★ src 를 비워 둔다. 다섯 곡을 다 preload 하면 20명이 동시에 접속할 때
+<!-- 배경음악(BGM) — 홈 화면. 곡은 HOME_BGM 목록에서 하나 고른다.
+     ★ src 를 비워 둔다. 여러 곡을 다 preload 하면 20명이 동시에 접속할 때
        그것만으로 7MB × 20이 된다. 고른 한 곡만 받는다. -->
 <audio id="bgm" loop preload="auto"></audio>
 <!-- 발화 연습 배경 — '통통(가야금)', 사용자 볼륨의 20%로 아주 은은하게 -->
@@ -3072,13 +3223,40 @@
     // 같은 컨텍스트에 두면 청크마다 리샘플링이 리셋되며 클릭/파열음 발생 → 목소리 갈라짐
     let ws = null, captureCtx = null, playbackCtx = null, processor = null, workletNode = null, mediaStream = null, isConnected = false;
     let mixDest = null, recorder = null, recordedChunks = [], recorderMime = "";
+    /* ★★ v172 — 휴대폰 음량 단추가 「통화 음량」을 움직이던 까닭 (저자: 「미디어 음량이 아니라 통화 음량이… 불편」)
+       안드로이드 크롬은 **에코 제거를 켠 마이크**가 열려 있는 동안 휴대폰을 「통화 중」으로 바꾼다
+       (크로뮴 media/audio/android/audio_manager_android.cc 의 MakeAudioInputStream — 입력에 기기의 에코 제거가 걸리면 MODE_IN_COMMUNICATION).
+       그러면 ㄱ) 음량 단추가 통화 음량을 움직이고 ㄴ) 그 사이에 연 소리(호아랑의 목소리)도 통화 소리로 나간다.
+       이 앱은 **눌러서 말하기**다. 누르는 순간 호아랑은 말을 멈추고 배경음도 멎으므로, 지울 에코가 거의 없다.
+       → 안드로이드에서는 에코 제거를 끄고 연다. 소음 줄이기·소리 크기 맞추기는 그대로 켠다(크롬이 소프트웨어로 한다).
+       대신 스피커 소리가 마이크로 새는 것을 네 자리에서 막는다: 배경음 멎기(setHush) · 끼어들 때 남은 목소리 버리기(startTalking) ·
+       녹음에 호아랑이 두 번 겹치지 않게(micMixDuck) · 작은 목소리도 말로 알아듣기(sendPcmChunk).
+       아이폰·PC 는 통화 음량으로 바뀌는 일이 없으므로 예전 그대로다. */
+    const IS_ANDROID = /Android/i.test(navigator.userAgent);
+    let micRaw = false;                 // 지금 마이크가 에코 제거 없이 열려 있는가
+    let micMix = null;                  // 대화 녹음에 들어가는 마이크 소리의 크기(에코 제거가 없을 때만 쓴다)
+    let micSkip = 0;                    // 끼어든 직후 버릴 조각 수
+    let aiSoundEnd = 0;                 // 호아랑의 소리가 마지막으로 끝난 때
+    async function openMic() {
+        const want = { channelCount: 1, echoCancellation: !IS_ANDROID, noiseSuppression: true, autoGainControl: true };
+        let st;
+        try { st = await navigator.mediaDevices.getUserMedia({ audio: want }); }
+        catch (e) {
+            // 에코 제거를 끄면 마이크를 못 여는 기기가 있다 → 예전 방식으로 한 번 더. 허락을 안 했거나 마이크가 없으면 그대로 알린다
+            if (!IS_ANDROID || /NotAllowed|Security|NotFound/.test((e && e.name) || "")) throw e;
+            st = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({}, want, { echoCancellation: true }) });
+        }
+        micRaw = false;
+        try { micRaw = st.getAudioTracks()[0].getSettings().echoCancellation === false; } catch (e) {}
+        return st;
+    }
     let footerNoteTimer = null;
     let sessionUploaded = false; // 세션당 1회 '최종' 업로드 보장 (종료 버튼/탭 닫기 이중 전송 방지)
     let sessionSid = "";         // 세션 ID — 대화 중 주기 저장이 같은 서버 파일을 갱신하게 함
     let partialTimer = null, partialBusy = false;
 
     /* ── 지연 진단 (📶 서버왕복 · ⬆ 업로드적체 · ⏱ 응답소요) ── */
-    const APP_VERSION = "v170 (2026-12-27)"; // 버전 올릴 때 날짜도 함께 갱신
+    const APP_VERSION = "v172 (2026-12-31)"; // 버전 올릴 때 날짜도 함께 갱신
     console.log("호아랑 클라이언트 " + APP_VERSION);
 
     /* ── ★ v169 — 노토 이모지: 화면의 이모지 글자를 구글 노토 그림으로 보이게 한다 ──
@@ -4584,6 +4762,28 @@
               nfRetry:"Кайра аракет кылуу", nfOk:"Макул", nfClose:"Жабуу", nfCancel:"Жокко чыгаруу" },
     };
     for (const _l in I18N_NOTICE) { if (I18N[_l]) Object.assign(I18N[_l], I18N_NOTICE[_l]); }
+    /* ★ v172 — 앱을 끝낼 때의 안내창 */
+    const I18N_EXIT = {
+        ko: { exTitle:"앱을 끝낼까요?", exMsg:"뒤로 가기를 한 번 더 누르면 꺼져요.", exYes:"끝내기", exNo:"더 할래요" },
+        en: { exTitle:"Close the app?", exMsg:"Press back once more to close it.", exYes:"Close", exNo:"Keep going" },
+        zh: { exTitle:"要关闭应用吗？", exMsg:"再按一次返回键就会关闭。", exYes:"关闭", exNo:"继续使用" },
+        ja: { exTitle:"アプリを終了しますか？", exMsg:"もう一度「戻る」を押すと終了します。", exYes:"終了する", exNo:"続ける" },
+        vi: { exTitle:"Đóng ứng dụng nhé?", exMsg:"Nhấn quay lại một lần nữa để đóng.", exYes:"Đóng", exNo:"Dùng tiếp" },
+        th: { exTitle:"จะปิดแอปไหม?", exMsg:"กดย้อนกลับอีกครั้งเพื่อปิด", exYes:"ปิดแอป", exNo:"ใช้ต่อ" },
+        id: { exTitle:"Tutup aplikasi?", exMsg:"Tekan kembali sekali lagi untuk menutup.", exYes:"Tutup", exNo:"Lanjut" },
+        mn: { exTitle:"Аппыг хаах уу?", exMsg:"Буцах товчийг дахин нэг дарвал хаагдана.", exYes:"Хаах", exNo:"Үргэлжлүүлэх" },
+        uz: { exTitle:"Ilovani yopasizmi?", exMsg:"Yopish uchun orqaga tugmasini yana bir marta bosing.", exYes:"Yopish", exNo:"Davom etish" },
+        ru: { exTitle:"Закрыть приложение?", exMsg:"Нажмите «Назад» ещё раз, чтобы закрыть.", exYes:"Закрыть", exNo:"Остаться" },
+        es: { exTitle:"¿Cerrar la aplicación?", exMsg:"Pulsa atrás una vez más para cerrarla.", exYes:"Cerrar", exNo:"Seguir" },
+        fr: { exTitle:"Fermer l’application ?", exMsg:"Appuyez encore une fois sur retour pour la fermer.", exYes:"Fermer", exNo:"Continuer" },
+        ne: { exTitle:"एप बन्द गर्ने?", exMsg:"बन्द गर्न फेरि एक पटक पछाडि थिच्नुहोस्।", exYes:"बन्द गर्ने", exNo:"जारी राख्ने" },
+        lo: { exTitle:"ປິດແອັບບໍ?", exMsg:"ກົດກັບຄືນອີກເທື່ອໜຶ່ງເພື່ອປິດ", exYes:"ປິດ", exNo:"ໃຊ້ຕໍ່" },
+        my: { exTitle:"အက်ပ်ကို ပိတ်မလား?", exMsg:"ပိတ်ရန် နောက်သို့ ခလုတ်ကို နောက်တစ်ကြိမ် နှိပ်ပါ။", exYes:"ပိတ်မည်", exNo:"ဆက်သုံးမည်" },
+        km: { exTitle:"បិទកម្មវិធីឬ?", exMsg:"ចុចថយក្រោយម្តងទៀត ដើម្បីបិទ។", exYes:"បិទ", exNo:"បន្ត" },
+        uk: { exTitle:"Закрити застосунок?", exMsg:"Натисніть «Назад» ще раз, щоб закрити.", exYes:"Закрити", exNo:"Залишитися" },
+        ky: { exTitle:"Колдонмону жабасызбы?", exMsg:"Жабуу үчүн артка баскычын дагы бир жолу басыңыз.", exYes:"Жабуу", exNo:"Улантуу" },
+    };
+    for (const _l in I18N_EXIT) { if (I18N[_l]) Object.assign(I18N[_l], I18N_EXIT[_l]); }
 
     /* ══ ★ v168 — 총평 아래 한 줄 안내: 지금 무엇이 보이는지, 누르면 무엇이 되는지 ══
        fbTapKo = 번역을 보는 중(기본) · fbTapTr = 한국어를 보는 중 */
@@ -4767,7 +4967,8 @@
             mk(opts.okText || t("nfClose"), "ok", true);
         } else {
             first = mk(opts.okText || t("nfOk"), "ok");
-            if (opts.cancel) mk(opts.cancel, "cancel", true);
+            if (opts.end) first.classList.add("recording");                  // ★ v172 — 끝내는 단추는 흑(黑)
+            if (opts.cancel) mk(opts.cancel, "cancel", !opts.end);
         }
         const onKey = (e) => {
             if (e.key === "Escape") { e.preventDefault(); done(opts.cancel ? "cancel" : "ok"); }
@@ -5079,7 +5280,7 @@
     function fitCards() {
         if (document.body.dataset.screen !== "home") return;
         const root = document.documentElement.style, ts = [...document.querySelectorAll(".home-card .hc-title")];
-        for (let px = 18; px >= 13; px -= 0.5) {
+        for (let px = 22; px >= 13; px -= 0.5) {
             root.setProperty("--hc-fs", px + "px");
             if (ts.every((x) => x.scrollWidth <= x.clientWidth)) break;
         }
@@ -5094,7 +5295,7 @@
         const tx = document.getElementById("hamPeekText"), root = document.documentElement.style;
         if (!card || !el || !tx || document.body.dataset.screen !== "home") return;
         const top = document.getElementById("homeScreen").getBoundingClientRect().top + card.offsetTop;   // 올라오는 중(cardRise)에도 제자리 값을 쓴다
-        if (!top || window.innerWidth >= 1000) { root.removeProperty("--qz-y"); root.removeProperty("--qz-by"); return; }   // 넓은 화면은 두 기둥이라 안 겹친다
+        if (!top) { root.removeProperty("--qz-y"); root.removeProperty("--qz-by"); return; }      // ★ v172 — PC 에서도 첫 카드 위에 둔다(말풍선이 「대화를 잘하는 방법」을 덮었다)
         const y = Math.min(window.innerHeight / 2, top - 10 - 23);                 // 23 = 단추 반지름
         root.setProperty("--qz-y", Math.round(y) + "px");
         root.setProperty("--qz-by", Math.round(Math.min(y, top - 10 - tx.offsetHeight / 2 + 11)) + "px");   // 11 = 말풍선 아래 여백(22)의 반
@@ -5937,7 +6138,7 @@
         const changed = document.body.dataset.screen !== s;
         if (changed) fxReset();   // 화면이 바뀌면 지난 연출은 정리
         document.body.dataset.screen = s;
-        // 홈으로 돌아올 때마다 배경 영상을 새로 뽑는다(마루·경회루·노들섬…)
+        // 홈으로 돌아올 때마다 배경 영상을 새로 뽑는다(마루·경회루…)
         if (changed && s === "home" && window.homeLoopReroll) {
             try { window.homeLoopReroll(false); } catch (e) {}
         }
@@ -6010,14 +6211,60 @@
             const b = document.getElementById("backBtn"); if (b) b.click(); else goHome(); return;
         }
         if (scr === "feedback") { goHome(); return; }
-        // ⑤ 홈에서는 아무 일도 하지 않는다 (수업 중 실수로 앱이 닫히지 않게)
+        // ⑤ 홈 — 안드로이드에서는 「앱을 끝낼까요?」를 묻는다(v172). 아이폰·PC 에는 앱을 끄는 뒤로 가기가 없으므로 아무 일도 하지 않는다
+        if (IS_ANDROID) { exitAsk(); return "exit"; }
+    }
+
+    /* ══════════ ★★ v172 — 앱 끝내기 ══════════
+       저자: 「앱 종료를 하려면 안내창을 띄워라.」 예전에는 홈에서 뒤로 가기를 눌러도 아무 말이 없었다. 그러다 잇달아 누르면 —
+       크롬은 손을 대지 않고 넣어 둔 히스토리 항목을 **건너뛴다** — 말없이 꺼지기도 했다.
+       이제 홈에서 누르면 호아랑이 묻는다. [끝내기]를 누르거나 **뒤로 가기를 한 번 더** 누르면 꺼진다.
+       뒤로 가기를 받는 길이 둘이다.
+         ㄱ) 여분 항목 — 히스토리에 하나를 더 심어 두고 popstate 로 받는다. 어디서나 되지만, 심은 뒤에는 window.close() 가 막힌다
+            (크로뮴: 히스토리가 둘 이상이면 「스스로 연 창만 닫을 수 있다」).
+         ㄴ) CloseWatcher — 안드로이드의 뒤로 가기를 바로 받는 새 방식(크롬 126부터). 여분 항목이 없어도 되므로 [끝내기]로 바로 닫힌다.
+       이 휴대폰에서 ㄴ 이 정말 오는지는 눌러 봐야 안다. 그래서 처음에는 둘 다 걸어 두고, ㄴ 으로 온 것을 확인하면(backCw) 다음에 켤 때부터 ㄴ 만 쓴다. */
+    let backWatch = null, backSpare = false, backQuiet = false;
+    const BACK_CW = IS_ANDROID && typeof CloseWatcher === "function";
+    const backSure = BACK_CW && (() => { try { return localStorage.getItem("backCw") === "1"; } catch (e) { return false; } })();
+    function backArm() {                 // 다음 뒤로 가기를 앱이 받는다
+        if (!backSure && !backSpare) { try { history.pushState({ hb: 1 }, ""); backSpare = true; } catch (e) {} }
+        if (BACK_CW && !backWatch) {
+            try {
+                backWatch = new CloseWatcher();
+                backWatch.onclose = () => {
+                    backWatch = null;
+                    try { localStorage.setItem("backCw", "1"); } catch (e) {}
+                    backCame();
+                };
+            } catch (e) { backWatch = null; }
+        }
+    }
+    function backDisarm() {              // 다음 뒤로 가기는 앱이 받지 않는다 → 휴대폰이 앱을 끈다
+        if (backWatch) { const w = backWatch; backWatch = null; w.onclose = null; try { w.destroy(); } catch (e) {} }
+        if (backSpare) { backSpare = false; backQuiet = true; try { history.back(); } catch (e) { backQuiet = false; } }
+    }
+    function backCame() {
+        let r; try { r = handleBackPress(); } catch (e) { console.warn("뒤로 가기:", e); }
+        if (r !== "exit") backArm();
+    }
+    function exitAsk() {
+        backDisarm();
+        hoaNotice({ title: t("exTitle"), msg: t("exMsg"), face: "greet", okText: t("exYes"), cancel: t("exNo"), end: true }).then((r) => {
+            if (r !== "ok") { backArm(); return; }
+            try { window.close(); } catch (e) {}
+            // 아직 화면이 남아 있다 — 이 휴대폰에서는 앱이 스스로 못 닫는다. 한 번 더 누르면 된다고 알려 준다
+            setTimeout(() => { hoaNotice({ title: t("exMsg"), face: "greet", okText: t("exNo") }).then(backArm); }, 450);
+        });
     }
     (function bindBackButton() {
-        try { history.replaceState({ hb: 0 }, ""); history.pushState({ hb: 1 }, ""); } catch (e) { return; }
+        if (!backSure) { try { history.replaceState({ hb: 0 }, ""); } catch (e) { return; } }
         window.addEventListener("popstate", () => {
-            try { handleBackPress(); } catch (e) {}
-            try { history.pushState({ hb: 1 }, ""); } catch (e) {}   // 여분 항목 다시 채우기
+            if (backQuiet) { backQuiet = false; return; }        // backDisarm 이 스스로 물러난 것
+            backSpare = false;
+            backCame();
         });
+        backArm();
     })();
 
     // 이미 세 번 안내를 받은 기기라면 언어·소개·이어폰·이름을 건너뛰고 바로 홈으로.
@@ -6143,7 +6390,7 @@
 
         // 받아 둔 목록. 홈에 돌아올 때마다 여기서 새로 뽑는다 —
         // 한 번만 뽑으면 앱을 다시 켜기 전까지 같은 풍경만 보게 된다.
-        let loops = ["home_loop", "home_loop_gyeonghoeru", "home_loop_nodeul"].map((n) => ({ mp4: "/static/" + n + ".mp4", jpg: "/static/" + n + ".jpg" }));
+        let loops = ["home_loop", "home_loop_gyeonghoeru"].map((n) => ({ mp4: "/static/" + n + ".mp4", jpg: "/static/" + n + ".jpg" }));
         function reroll() {
             if (loops.length < 2) { tryPlay(); return; }      // 한 개뿐이면 그대로 둔다
             let pick = loops[Math.floor(Math.random() * loops.length)];
@@ -6182,15 +6429,16 @@
        v110에서 bgmGain 을 아래에 선언해 놓고 위에서 쓰다 TDZ 오류를 냈다. 같은 함정. */
     const GONG_VOL = 0.375;         // 징도 배경음과 같은 비율로 낮춘다 (0.5 × 0.75)
     const bgm = document.getElementById("bgm");
-    /* ★ 홈 배경음 — 열 때마다 하나를 무작위로 고른다 (v113).
-       한 곡만 계속 들으면 앱이 지루해진다. 네 곡 모두 소리 크기를 -11 LUFS로
-       맞춰 두었으므로(1.5dB 안쪽) 어느 곡이 걸려도 음량이 튀지 않는다.
+    /* ★ 홈 배경음 — 이 목록에서 열 때마다 하나를 고른다 (v113).
+       ★★ v171 — 이제 「단화」 한 곡이다. 저자가 뺀 것은 다시 넣지 않는다.
+            · 한옥(bgm_hanok, 처음 이름 bgm.mp3) — 저자가 「마마무마마」라고 부르는 노래. 쓰지 않기로 했다(2026-12-30)
+            · 빗소리 · 휘파람새 · 싱그러운 봄 아침 — 저자가 깃헙에서 지웠다(8월 18일, 9월 18일).
+              그런데 뒤의 둘이 이 목록에 남아 있어, 홈을 두 번 열면 한 번은 소리가 안 났다.
+       ★ 목록에는 **깃헙에 있는 곡만** 둔다. 올린 뒤 /version 의 files.missing 이 비어 있는지 본다.
+       새 곡은 소리 크기를 -11 LUFS 로 맞춰 넣는다(지금 곡과 1.5dB 안쪽).
        ?v= 는 파일이 바뀌었을 때 기기에 남은 옛 파일을 흘려보내기 위한 것. */
     const HOME_BGM = [
-        "/static/bgm_hanok.mp3?v=133",    // 한옥 (원래 쓰던 곡)
         "/static/bgm_danhwa.mp3?v=133",   // 단화
-        "/static/bgm_bird.mp3?v=133",     // 휘파람새
-        "/static/bgm_spring.mp3?v=133",   // 싱그러운 봄 아침
     ];
     if (bgm && !bgm.getAttribute("src")) {
         bgm.setAttribute("src", HOME_BGM[Math.floor(Math.random() * HOME_BGM.length)]);
@@ -6261,6 +6509,7 @@
     // 음원 자체도 -12dB / -7dB 낮춰 두어, 20%에서도 말소리 아래에 깔린다.
     const DUCK_RATIO = 0.15;
     let ducking = false;
+    let bgmWant = "";           // 지금 나와야 하는 곡 — 꺼지는 중인 곡을 다시 올리지 않으려고 본다 (v172)
     const _fades = new WeakMap();
     /* ★ 선언은 반드시 fadeAudio 위에 — const 는 끌어올려지지 않는다.
        아래에 두면 fadeAudio 가 먼저 불릴 때 ReferenceError 로 배경음이 통째로 죽는다. */
@@ -6299,6 +6548,7 @@
         _fades.set(el, id);
     }
     function bgmTarget(key) {
+        if (bgmHush) return 0;             // ★ v172 — 내가 말하는 중
         let base = BGM_VOL[key] || 0.2;
         /* ★ v152 — 설정의 페이더를 곱한다.
            BGM_VOL 은 **곡끼리의 균형**(홈 10% · 대화 15%)이고,
@@ -6315,6 +6565,15 @@
         const p = el.play();
         if (p && p.catch) p.catch(() => {});
         fadeAudio(el, bgmTarget(key), ms || 500);
+    }
+    /* ★ v172 — 내가 말하는 동안에는 배경음을 멎게 한다. 스피커의 음악이 마이크로 들어가면 받아쓰기가 흐려진다. */
+    let bgmHush = false;
+    function setHush(on) {
+        if (bgmHush === on) return;
+        bgmHush = on;
+        [[bgm, "bgm"], [prBgm, "prBgm"], [chatBgm, "chatBgm"]].forEach(([el, key]) => {
+            if (el && !el.paused && bgmWant === key) fadeAudio(el, bgmTarget(key), on ? 90 : 600);
+        });
     }
     /* 호아랑이 말하기 시작/끝날 때 음악을 내렸다 올린다 */
     function setDucking(on) {
@@ -6337,6 +6596,7 @@
         const wantChat = canPlay && (isConnected || sceneIdc);
         const wantPr = canPlay && !isConnected && !sceneIdc && scenePractice;
         const wantMain = canPlay && !isConnected && !sceneIdc && !scenePractice && !sceneQuiet;
+        bgmWant = wantChat ? "chatBgm" : wantPr ? "prBgm" : wantMain ? "bgm" : "";
         if (bgm) { if (wantMain) fadeIn(bgm, "bgm", 500); else fadeOut(bgm, 420, false); }
         if (prBgm) { if (wantPr) fadeIn(prBgm, "prBgm", 500); else fadeOut(prBgm, 420, true); }
         if (chatBgm) { if (wantChat) fadeIn(chatBgm, "chatBgm", 700); else fadeOut(chatBgm, 500, true); }
@@ -6604,10 +6864,10 @@
             const hWhy = [];
             items.forEach((x) => {
                 const row = document.createElement("div");
-                row.className = "idc-row" + (x.scored === false ? " na" : "");
-                const g = document.createElement("span");
-                g.className = "idc-grade " + (x.grade || "na");
-                g.textContent = lbl[x.grade] || "—";
+                row.className = "idc-row";
+                row.classList.add("g-" + (lbl[x.grade] ? x.grade : "na"));
+                if (x.scored === false) row.classList.add("na");
+                const g = idcMark(x.key, x.grade, lbl[x.grade]);      // ★ v172
                 const body = document.createElement("div");
                 body.className = "idc-body";
                 const nm = document.createElement("div");
@@ -6944,6 +7204,7 @@
     function freeGo(p) {
         freePage = Math.max(0, Math.min(FREE_LAST, p));
         document.getElementById("freeFbOverlay").dataset.page = freePage;      // ★ v170
+        resFace("freeFbOverlay", freePage === 3 ? 9 : freePage);                 // ★ v172
         for (let i = 0; i <= FREE_LAST; i++) {
             const el = document.getElementById("freePage" + i);
             if (el) el.classList.toggle("hidden", i !== freePage);
@@ -7058,7 +7319,7 @@
             home.style.setProperty("--rise-wait", wait + "s");
             home.classList.add("rise");
             clearTimeout(tm);
-            tm = setTimeout(() => home.classList.remove("rise"), wait * 1000 + 600);
+            tm = setTimeout(() => home.classList.remove("rise"), wait * 1000 + 1150);
         };
         const ob = new MutationObserver(() => { try { look(); } catch (e) { console.warn("카드 등장:", e); } });
         ob.observe(document.body, { attributes: true, attributeFilter: ["data-screen"] });
@@ -8045,6 +8306,7 @@
 
     function prStopRecUI() {
         prRecOn = false;
+        setHush(false);              // ★ v172
         prMicBtn.classList.remove("rec", "talking");
         prVuStop();
         prVuReset();
@@ -8065,9 +8327,7 @@
         if (prLastSrc) { try { prLastSrc.stop(); } catch (e) {} }
         try {
             if (!prMedia) {
-                prMedia = await navigator.mediaDevices.getUserMedia({
-                    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-                });
+                prMedia = await openMic();       // ★ v172
             }
             prRecdChunks = [];
             const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]
@@ -8075,6 +8335,7 @@
             prRecd = mime ? new MediaRecorder(prMedia, { mimeType: mime }) : new MediaRecorder(prMedia);
             prRecd.ondataavailable = (e) => { if (e.data && e.data.size) prRecdChunks.push(e.data); };
             prRecd.onstop = () => { clearTimeout(prAutoStop); prStopRecUI(); prSttSend(); };
+            setHush(true);           // ★ v172
             prRecd.start();
             prRecOn = true;
             prMicBtn.classList.add("rec", "talking");
@@ -8953,6 +9214,49 @@
             .forEach(sel => markScrollable(document.querySelector(sel)));
     }
 
+    /* ★ v172 — 요소 한 줄의 머리: 색 도장(요소 그림) 아래에 등급 말. 결과 화면과 지난 대화가 같이 쓴다 */
+    function idcMark(key, grade, label) {
+        const m = document.createElement("span"); m.className = "idc-mk";
+        const s = document.createElement("span"); s.className = "idc-seal";
+        s.innerHTML = '<svg class="ic"><use></use></svg>';
+        s.querySelector("use").setAttribute("href", "#ic-idc-" + key);
+        const g = document.createElement("span"); g.className = "idc-grade " + (grade || "na"); g.textContent = label || "—";
+        m.appendChild(s); m.appendChild(g);
+        return m;
+    }
+    /* ★ v172 — 연꽃 그림표. 꽃잎 하나가 요소 하나다. 길이와 색이 등급이고(잘함 1 · 보통 0.74 · 연습 0.5), 옅은 테두리는 다 핀 꽃이다.
+       이번에 쓸 자리가 없던 요소는 테두리만 둔다(못한 것이 아니다). 교실에서 배우는 요소(비언어)는 꽃에 넣지 않는다. */
+    function idcBloom(box, items) {
+        if (!box) return;
+        const it = (items || []).filter((x) => x && /^[a-z]+$/.test(x.key || "") && x.media !== "class" && x.key !== "nonverbal");
+        box.classList.toggle("on", it.length >= 3);
+        if (it.length < 3) { box.innerHTML = ""; return; }
+        const L = 96, LEN = { hi: 1, mid: 0.74, lo: 0.5 }, n = it.length, half = Math.tan(Math.PI / n) * 0.62 * L * 0.9;      // 옆 꽃잎과 닿지 않는 폭
+        const leaf = (k) => { const l = L * k, w = half * k / 0.74; return `M0,-10C${(w * 0.92).toFixed(1)},${(-l * 0.36).toFixed(1)} ${w.toFixed(1)},${(-l * 0.8).toFixed(1)} 0,${(-l).toFixed(1)}C${(-w).toFixed(1)},${(-l * 0.8).toFixed(1)} ${(-w * 0.92).toFixed(1)},${(-l * 0.36).toFixed(1)} 0,-10Z`; };
+        let ways = "", petals = "", icons = "";
+        it.forEach((x, i) => {
+            const a = i * 360 / n, g = LEN[x.grade] ? x.grade : "na", r = (a - 90) * Math.PI / 180, R = { hi: 62, mid: 50, lo: 66, na: 62 }[g];
+            ways += `<path class="bl-way" transform="rotate(${a})" d="${leaf(1)}"/>`;
+            if (g !== "na") petals += `<g transform="rotate(${a})"><path class="bl-pt ${g}" style="animation-delay:${(0.08 + i * 0.06).toFixed(2)}s" d="${leaf(LEN[g])}"/><path class="bl-vein" d="M0,${-L * LEN[g] * 0.3}V${-L * LEN[g] * (g === "hi" ? 0.52 : 0.62)}"/></g>`;
+            icons += `<use class="bl-ic ${g}" href="#ic-idc-${x.key}" x="${(Math.cos(r) * R - 9).toFixed(1)}" y="${(Math.sin(r) * R - 9).toFixed(1)}" width="18" height="18"/>`;
+        });
+        let seeds = ""; for (let i = 0; i < 6; i++) seeds += `<circle cx="${(Math.cos(i * Math.PI / 3) * 8.5).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 3) * 8.5).toFixed(1)}" r="2"/>`;
+        box.innerHTML = `<svg viewBox="-122 -101 244 202" role="img">${ways}${petals}<g><circle r="17" fill="#EDBC45" stroke="#B98216" stroke-width="1.6"/><g fill="#9A6B12">${seeds}<circle r="2.4"/></g></g>${icons}</svg>`
+            + '<div class="bl-key"><span class="hi"></span><span class="mid"></span><span class="lo"></span></div>';
+        const lab = { hi: t("idcHi"), mid: t("idcMid"), lo: t("idcLo") };
+        ["hi", "mid", "lo"].forEach((k) => { box.querySelector(".bl-key ." + k).textContent = lab[k]; });
+        box.querySelector("svg").setAttribute("aria-label", it.map((x) => (t("idc_" + x.key) || x.name) + " " + (lab[x.grade] || "—")).join(", "));
+    }
+    /* ★ v172 — 쪽을 넘길 때 호아랑이 다시 올라온다. 쪽마다 표정이 다르다 */
+    const RES_FACE = { 0: "greet", 2: "giggle", 3: "excited" };
+    function resFace(ovId, page) {
+        const im = document.querySelector("#" + ovId + " .result-ham");
+        if (!im) return;
+        const src = "/static/ham_" + (RES_FACE[page] || "greet") + ".png?v=145";
+        if (im.getAttribute("src") !== src) im.setAttribute("src", src);
+        im.style.animation = "none"; void im.offsetWidth; im.style.animation = "";
+    }
+
     /* showTotal — 이 머리줄이 **총점을 보이는 유일한 자리**인가.
        주제 대화는 위 결과 카드에 큰 숫자가 이미 있으므로 false(관찰 수만 보인다).
        자유 대화는 결과 카드가 없으므로 true(여기가 총점 자리다). */
@@ -8960,6 +9264,7 @@
         const list = document.getElementById(listId || "rpIdcList");
         const head = document.getElementById(headId || "idcHead");
         list.innerHTML = "";
+        idcBloom(document.getElementById(listId === "freeIdcList" ? "freeBloom" : "rpBloom"), items);      // ★ v172
         if (!items.length) { head.style.display = "none"; return; }
         head.style.display = "flex";
         const hTitle = head.querySelector(".idc-h-title");
@@ -8978,10 +9283,8 @@
         const whyEls = [];
         items.forEach(it => {
             const row = document.createElement("div");
-            row.className = "idc-row" + (it.scored ? "" : " na");
-            const g = document.createElement("span");
-            g.className = "idc-grade " + (it.grade || "na");
-            g.textContent = gradeLbl[it.grade] || "—";
+            row.className = "idc-row" + (it.scored ? "" : " na") + " g-" + (gradeLbl[it.grade] ? it.grade : "na");
+            const g = idcMark(it.key, it.grade, gradeLbl[it.grade]);      // ★ v172
             const body = document.createElement("div");
             body.className = "idc-body";
             const nm = document.createElement("div");
@@ -9191,6 +9494,7 @@
     function resGo(p) {
         resPage = Math.max(0, Math.min(RES_LAST, p));
         document.getElementById("rpResultOverlay").dataset.page = resPage;      // 쪽마다 자리 배분이 다르다(CSS)
+        resFace("rpResultOverlay", resPage);                                      // ★ v172
         for (let i = 0; i <= RES_LAST; i++) {
             const el = document.getElementById("resPage" + i);
             if (el) el.classList.toggle("hidden", i !== resPage);
@@ -9254,9 +9558,14 @@
         (rpFinal.stages || []).forEach(s => {
             const d = document.createElement("div");
             d.className = s.done ? "ok" : "no";
-            d.textContent = (s.done ? "✓ " : "— ") + s.name + (s.native ? " · " + s.native : "");
+            /* ★ v172 — 걸어온 길: 디딤돌(표시) · 단계 이름 · 모국어 */
+            const mk = document.createElement("span"), tx = document.createElement("span"), nm = document.createElement("b");
+            mk.className = "st-mk"; mk.textContent = s.done ? "✓" : "—"; tx.className = "st-tx"; nm.textContent = s.name; tx.appendChild(nm);
+            if (s.native) { const nt = document.createElement("i"); nt.textContent = " · " + s.native; tx.appendChild(nt); }
+            d.appendChild(mk); d.appendChild(tx);
             box.appendChild(d);
         });
+        document.getElementById("resRoad").hidden = !box.children.length && document.getElementById("rpAbcRow").hidden;
         renderIdcProfile(rpFinal.idc || [], rpFinal.idcTotal || 0);
         markResultScroll();
         document.getElementById("rpSavedNoteEl").textContent = t("rpSavedNote");
@@ -10921,12 +11230,17 @@
             // 뗀 신호를 놓쳤을 때를 위한 안전장치
             idlSafety = setTimeout(() => { if (idlHeld) stop(); }, 30000);
             try {
-                const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+                // ★ v172 — 듣던 소리가 내 말에 섞여 들어가지 않게 먼저 끈다(발화 연습과 같게)
+                if (prLastSrc) { try { prLastSrc.stop(); } catch (e) {} }
+                if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+                const st = await openMic();
+                setHush(true);
                 idlChunks = [];
                 idlRec = new MediaRecorder(st);
                 idlRec.ondataavailable = (e) => { if (e.data.size) idlChunks.push(e.data); };
                 idlRec.onstop = async () => {
                     st.getTracks().forEach(t => t.stop());
+                    setHush(false);
                     idlHeld = false;
                     btn.classList.remove("rec", "talking");
                     idlMicLabel(btn, idcT("hold"));
@@ -10959,7 +11273,7 @@
                 idlMicLabel(btn, idcT("talking"));
                 say(idcT("micRec"));
                 pttBuzz("start");
-            } catch (e) { idlHeld = false; say(""); idlFb(idcT("noMic"), false); }
+            } catch (e) { idlHeld = false; setHush(false); say(""); idlFb(idcT("noMic"), false); }
         };
         btn.addEventListener("pointerdown", (e) => {
             e.preventDefault();
@@ -11068,7 +11382,7 @@
         g("setBgmK").textContent = setT("bgm");
         g("setBgmSw").setAttribute("aria-pressed", bgmMuted ? "false" : "true");
         g("setBgmVol").value = String(bgmVolPct);
-        g("setBgmNum").textContent = bgmVolPct + "%";
+        paintVol();
         g("setBgmFader").classList.toggle("off", bgmMuted);
         // 녹음
         g("setRecK").textContent = setT("rec");
@@ -11085,6 +11399,10 @@
         g("setRecDocLbl").textContent = setT("doc");
         g("setRecDoc").hidden = !CONSENT.at;      // 동의한 적이 없으면 받을 것도 없다
         g("setVerEl").textContent = "호아랑 " + APP_VERSION;
+    }
+    function paintVol() {      // 배경음 크기 — 숫자와 색이 찬 만큼
+        document.getElementById("setBgmNum").textContent = bgmVolPct + "%";
+        document.getElementById("setBgmVol").style.setProperty("--p", bgmVolPct + "%");
     }
     function openSettings() {
         paintSettings();
@@ -11111,7 +11429,7 @@
         const vol = document.getElementById("setBgmVol");
         vol.addEventListener("input", () => {
             bgmVolSet(parseInt(vol.value, 10));
-            document.getElementById("setBgmNum").textContent = bgmVolPct + "%";
+            paintVol();
         });
 
         // 녹음 — 끄면 그 자리에서 멈춘다
@@ -12202,6 +12520,16 @@
         isTalking = true;
         scfReady = null;     // 내 차례가 시작됐다 — 들고 있던 추천은 지난 자리의 것
         if (captureCtx && captureCtx.state === "suspended") captureCtx.resume().catch(() => {});
+        /* ★ v172 — 호아랑이 말하는 중에(또는 막 끝났을 때) 누르면, 스피커에 남은 호아랑의 끝말이 **내 말로** 적힐 수 있다.
+           누르기 직전의 소리를 버리고, 소리가 가라앉을 때까지 한두 조각(0.13~0.26초)은 보내지 않는다. 에코 제거가 있으면 예전 그대로다. */
+        micSkip = 0;
+        if (micRaw) {
+            const cut = activeSources.length > 0, ago = Date.now() - aiSoundEnd;
+            if (cut || ago < 400) pcmPreRoll.length = 0;
+            if (cut) micSkip = Math.max(1, Math.min(2, Math.ceil((((playbackCtx && playbackCtx.outputLatency) || 0.08) + 0.06) / 0.128)));
+            else if (ago < 150) micSkip = 1;
+        }
+        setHush(true);
         stopAllAudio();                 // 말하려고 누르면 호아랑 발화를 즉시 멈춤(끼어들기)
         /* ★ v145 — activity_start 를 여기서 보내지 않는다.
            **말이 실제로 들어온 순간** sendPcmChunk 안에서 보낸다.
@@ -12226,10 +12554,11 @@
         pttSetLabel(t("pttHold"));
         pttBuzz("stop");
         vuReset();
-        if (!isConnected || isPaused) { isTalking = false; voiceReset(); sentStart = false; return; }
+        if (!isConnected || isPaused) { isTalking = false; setHush(false); voiceReset(); sentStart = false; return; }
         pttEndTimer = setTimeout(() => {
             pttEndTimer = null;
             isTalking = false;   // 오디오 스트리밍 종료(꼬리 끝)
+            setHush(false);      // ★ v172 — 배경음이 다시 스르르 돌아온다
             /* ★ v145 — 말이 한 번도 안 들어왔으면 차례를 아예 안 만든다.
                activity_start 를 안 보냈으니 end 도 보내지 않는다.
                Gemini 는 이 누름을 모르고, 「(안 들림)」도 안 온다. */
@@ -13048,9 +13377,22 @@
     }
 
     function stopAllAudio() {
+        if (activeSources.length) { aiSoundEnd = Date.now(); if (playbackCtx) micMixDuck(0, playbackCtx.currentTime); }      // ★ v172
         activeSources.forEach(src => { try { src.stop(); } catch(e) {} });
         activeSources = [];
         nextPlayTime = 0;
+    }
+    /* ★ v172 — 대화 녹음에서, 호아랑이 말하는 동안에는 마이크 쪽을 4분의 1로 낮춘다. 그러지 않으면 호아랑의 목소리가
+       (바로 들어간 것 + 스피커에서 마이크로 샌 것) 두 번 겹쳐 울린다. 아주 끄지는 않는다 — 그 사이 학습자가 한 「네」「아~」 같은
+       맞장구도 연구 자료다. from = 0 이면 낮추지 않고 되돌리기만 한다. */
+    function micMixDuck(from, to) {
+        if (!micMix) return;
+        const g = micMix.gain;
+        try {
+            g.cancelScheduledValues(from || to);
+            if (from) g.setTargetAtTime(0.25, from, 0.02);
+            g.setTargetAtTime(1, to + 0.22, 0.06);
+        } catch (e) {}
     }
 
     /* ── 플로팅 호아랑: 메인 무대의 상태를 그대로 미러링 ── */
@@ -13389,8 +13731,14 @@
     let voicePeak = 0;          // 이번 차례에 가장 컸던 세기 — 안내 문구를 고르는 데 쓴다
     let sentStart = false;      // activity_start 를 보냈는가 (안 보냈으면 end 도 안 보낸다)
 
+    let voiceFloor = 1;         // ★ v172 — 이번 차례에 가장 조용했던 세기(방의 소리)
     function voiceReset() {
-        voiceOn = false; voiceHits = 0; voiceLead.length = 0; voicePeak = 0;
+        voiceOn = false; voiceHits = 0; voiceLead.length = 0; voicePeak = 0; voiceFloor = 1;
+    }
+    /* ★ v172 — 에코 제거 없이 연 마이크는 소리가 더 작게 들어올 수 있다. 문턱을 0.030 에 못 박아 두면 작은 목소리를 놓친다.
+       방의 소리보다 뚜렷이 크면(2.5배) 말로 본다. 시끄러운 교실에서는 저절로 예전 문턱(0.030)이 되고, 그보다 높아지지는 않는다. */
+    function voiceGate() {
+        return micRaw ? Math.max(0.012, Math.min(VOICE_ON, voiceFloor * 2.5)) : VOICE_ON;
     }
 
     /* 말하는 동안 '내 목소리가 들어가고 있다'를 눈으로 보여 준다.
@@ -13427,13 +13775,15 @@
             if (pcmPreRoll.length > PRE_ROLL_CHUNKS) pcmPreRoll.shift();
             return;
         }
+        if (micSkip > 0) { micSkip--; return; }             // ★ v172 — 끼어든 직후: 스피커에 남은 호아랑의 목소리
         let rms = 0;
         try { rms = pcmRms(u8); vuSet(rms); } catch (e) {}  // 버튼 안 막대가 실제 세기로 움직인다
         if (rms > voicePeak) voicePeak = rms;
+        if (rms > 0 && rms < voiceFloor) voiceFloor = rms;
 
         /* ── 아직 말이 시작되지 않았다 — 들고만 있는다 ── */
         if (!voiceOn) {
-            voiceHits = (rms >= VOICE_ON) ? voiceHits + 1 : 0;
+            voiceHits = (rms >= voiceGate()) ? voiceHits + 1 : 0;
             voiceLead.push(u8);
             if (voiceLead.length > LEAD_MAX) voiceLead.shift();
             if (voiceHits < VOICE_NEED) return;
@@ -13465,11 +13815,7 @@
             console.warn("재생 컨텍스트가 24kHz가 아님(" + playbackCtx.sampleRate + "Hz) — 브라우저가 리샘플링합니다");
         }
         nextPlayTime = 0;
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-            // 에코 캔슬링·노이즈 억제·AGC — 스피커 소리가 마이크로 재유입되어
-            // Gemini가 사용자 발화로 오판(오탐 인터럽트)하는 것을 줄임
-            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
+        mediaStream = await openMic();       // ★ v172 — 소음 줄이기·크기 맞추기는 늘, 에코 제거는 안드로이드가 아닐 때만
         const source = captureCtx.createMediaStreamSource(mediaStream);
         let usingWorklet = false;
         if (captureCtx.audioWorklet && window.AudioWorkletNode) {
@@ -13549,7 +13895,10 @@
         }
         try {
             mixDest = playbackCtx.createMediaStreamDestination();
-            playbackCtx.createMediaStreamSource(mediaStream).connect(mixDest);
+            const mic = playbackCtx.createMediaStreamSource(mediaStream);
+            micMix = null;
+            if (micRaw) { micMix = playbackCtx.createGain(); mic.connect(micMix); micMix.connect(mixDest); }      // ★ v172
+            else mic.connect(mixDest);
             const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/ogg;codecs=opus"];
             recorderMime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || "";
             recorder = recorderMime
@@ -13568,7 +13917,7 @@
         // 전역을 즉시 비워서, 업로드 중에 새 세션을 시작해도 서로 간섭하지 않게 한다
         const rec = recorder, capC = captureCtx, playC = playbackCtx, stream = mediaStream;
         const chunks = recordedChunks;
-        recorder = null; captureCtx = null; playbackCtx = null; mediaStream = null; mixDest = null;
+        recorder = null; captureCtx = null; playbackCtx = null; mediaStream = null; mixDest = null; micMix = null;
         recordedChunks = [];
         const mime = (rec && rec.mimeType) || recorderMime || "audio/webm";
         const cleanup = () => {
@@ -13622,6 +13971,7 @@
                받아쓰기가 두 가지로 섞인 자료이므로, 뒷날 따로 갈라 볼 수 있어야 한다. */
             relisten: relistenAll(),
             models: LAST_MODELS || {},
+            mic: micRaw ? "raw" : "ec",        // ★ v172 — raw = 에코 제거 없이(안드로이드) · ec = 에코 제거를 켜고. 소리를 견줄 때 가른다
             idcPrompted: LAST_PROMPTED || {},
             // ★ v165 — 점수 방식. 1 = v164까지(잘함2·보통1·연습0, 기회 없음=보통),
             //   2 = 잘함100·보통75·연습50 평균(단절 수정·전략은 기회 없으면 제외). 연구 때 두 자료를 가른다.
@@ -13820,10 +14170,11 @@
         if (mixDest) out.connect(mixDest); // 대화 녹음용 믹스에도 연결
         src.start(startAt);
         nextPlayTime = startAt + (buf.duration / playbackRate);
+        micMixDuck(startAt, nextPlayTime);       // ★ v172
         activeSources.push(src);
         src.onended = () => {
             const idx = activeSources.indexOf(src);
-            if (idx >= 0) activeSources.splice(idx, 1);
+            if (idx >= 0) { activeSources.splice(idx, 1); aiSoundEnd = Date.now(); }
         };
     }
 

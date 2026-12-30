@@ -29,7 +29,12 @@ ok("더킹 비율은 그대로(0.15)", /const DUCK_RATIO = 0\.15;/.test(html));
 console.log("── ② 홈 배경음 무작위 ──");
 const L = /const HOME_BGM = \[([\s\S]*?)\];/.exec(html);
 const files = L ? [...L[1].matchAll(/"\/static\/([^"?]+)/g)].map(m => m[1]) : [];
-ok("여러 곡이 목록에 있다", files.length >= 3, files.join(" "));
+ok("곡이 목록에 있다", files.length >= 1, files.join(" "));
+/* ★★ v171 — 저자가 뺀 곡은 다시 넣지 않는다.
+   이 검사는 v164(10월 1일)부터 줄곧 「파일 있음 · bgm_bird」 에서 걸렸는데, 「깃헙에는 있다」고 짐작하고 넘겼다.
+   아니었다 — 저자가 9월 18일에 깃헙에서 지운 곡이었고, 홈을 두 번 열면 한 번은 소리가 안 났다. **늘 걸리는 검사는 없다.** */
+const GONE = ["bgm.mp3", "bgm_hanok.mp3", "bgm_bird.mp3", "bgm_spring.mp3", "bgm_rain.mp3"];
+ok("저자가 뺀 곡(마마무마마 · 휘파람새 · 봄 아침 · 빗소리)이 목록에 없다", !files.some(f => GONE.includes(f)), files.join(" "));
 ok("무작위로 고른다", /HOME_BGM\[Math\.floor\(Math\.random\(\) \* HOME_BGM\.length\)\]/.test(html));
 /* ★ v114 — v113에서 preload="none" 으로 뒀다가 **배경음이 아예 안 났다.**
    아직 아무것도 안 받아 온 요소를 createMediaElementSource 로 물리면
@@ -53,7 +58,6 @@ files.forEach((f) => {
   if (e) { const kb = Math.round(fs.statSync(p).size / 1024); tot += kb; sizes.push(kb); }
 });
 ok("한 곡이 2.5MB 안쪽 (20명 동시 접속)", sizes.every(k => k < 2560), Math.max(...sizes) + "KB");
-ok("옛 320kbps 원본을 그대로 안 쓴다", !files.includes("bgm.mp3"));
 /* ★ v136 — 반대 방향도 본다. static/ 에 bgm_*.mp3 가 있는데 목록에 없으면
    **아무도 안 트는 파일**이 깃헙에 얹혀 다닌다. 반대로 목록에만 있으면
    그 곡이 걸릴 때 소리가 안 난다(v136에서 bgm_spring 이 그랬다 — 4곡 중 1곡, 25%).

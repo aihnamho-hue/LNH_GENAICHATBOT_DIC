@@ -33,10 +33,9 @@ for f in ("main.py", "app.html"):
     shutil.copy(os.path.join(ROOT, f), TMP)
 for d in ("idc_corpus", "templates"):
     shutil.copytree(os.path.join(ROOT, d), os.path.join(TMP, d))
-try:
-    os.symlink(os.path.join(ROOT, "static"), os.path.join(TMP, "static"))
-except OSError:
-    shutil.copytree(os.path.join(ROOT, "static"), os.path.join(TMP, "static"))
+shutil.copytree(os.path.join(ROOT, "static"), os.path.join(TMP, "static"))
+for x in ("mp4", "jpg"):                              # 저자가 뺀 영상이 깃헙에 남아 있는 때를 흉내 낸다 (v171)
+    shutil.copy(os.path.join(TMP, "static", "home_loop." + x), os.path.join(TMP, "static", "home_loop_nodeul." + x))
 os.chdir(TMP)
 sys.path.insert(0, TMP)
 for k in list(os.environ):
@@ -219,8 +218,9 @@ print("\n── ⑥ 첫 화면 영상")
 lp = c.get("/home-loops").json()["loops"]
 vr = [c.get(x["mp4"] + "?v=170", headers={"Range": "bytes=0-99"}) for x in lp]
 ok(f"영상 {len(lp)}편을 조각으로도 내준다(아이폰은 조각으로만 받는다) · 한 달 동안 기기에 남긴다",
-   len(lp) >= 3 and all(x.status_code == 206 and len(x.content) == 100 and x.headers["content-type"] == "video/mp4" and "max-age=2592000" in x.headers.get("cache-control", "") for x in vr) and all(x["jpg"] for x in lp),
+   len(lp) >= 2 and all(x.status_code == 206 and len(x.content) == 100 and x.headers["content-type"] == "video/mp4" and "max-age=2592000" in x.headers.get("cache-control", "") for x in vr) and all(x["jpg"] for x in lp),
    [(x.status_code, dict(x.headers)) for x in vr][:1])
+ok("저자가 뺀 노들섬 영상은 깃헙에 파일이 남아 있어도 내보내지 않는다", os.path.exists("static/home_loop_nodeul.mp4") and not any("nodeul" in x["mp4"] for x in lp), lp)
 ok("다른 파일의 캐시는 건드리지 않는다", "max-age" not in c.get("/static/manifest.json").headers.get("cache-control", ""))
 
 import re                                             # noqa: E402
@@ -228,6 +228,14 @@ mun = sorted(set(re.findall(r'/static/munyang/[\w.]+\?v=\d+', c.get("/").text)))
 res = [c.get(u) for u in mun]
 ok("단추의 전통 문양 다섯을 서버가 그림으로 내준다", len(mun) == 5 and all(x.status_code == 200 and x.headers["content-type"] == "image/webp" for x in res)
    and "제1유형" in c.get("/static/munyang/SOURCE.txt").content.decode("utf-8"), [(u, x.status_code, x.headers.get("content-type")) for u, x in zip(mun, res)])
+
+print("\n── ⑦ 화면이 부르는 파일이 서버에 다 있는가 (/version 의 files)")
+f0 = c.get("/version").json()["files"]
+ok(f"{f0.get('want')}개가 모두 있다", f0.get("want", 0) >= 30 and f0.get("missing") == [], f0)
+assert not os.path.islink("static") and os.path.realpath(".").startswith(os.path.realpath(TMP))      # 임시 폴더의 사본에서만 지운다
+os.remove("static/bgm_danhwa.mp3")                    # 깃헙에서 노래를 지웠는데 화면의 목록에는 남은 때
+f1 = c.get("/version").json()["files"]
+ok("없는 파일은 이름을 대 준다", f1.get("missing") == ["static/bgm_danhwa.mp3"], f1)
 
 os.chdir(ROOT)
 shutil.rmtree(TMP, ignore_errors=True)

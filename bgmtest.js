@@ -11,9 +11,10 @@ ok("fadeIn 이 물린 요소의 volume 을 0으로 안 내린다",
    /if \(el\.paused && !bgmGain\.has\(el\)\) \{ try \{ el\.volume = 0/.test(html));
 ok("음량은 GainNode 로 준다", /g\.gain\.linearRampToValueAtTime/.test(html));
 ok("첫 터치에 잠금을 푼다", /document\.addEventListener\("pointerdown", unlockBgm\)/.test(html));
-/* ★ v122 — 「다섯 곡」을 박아 두었더니 곡 하나를 빼자 깨졌다.
-   재야 할 것은 곡의 개수가 아니라 「여러 곡 가운데 하나를 꽂는가」다. */
-ok("여러 곡 중 하나를 꽂는다", (html.match(/\/static\/bgm_[a-z]+\.mp3/g) || []).length >= 3);
+/* ★ v122 — 「다섯 곡」을 박아 두었더니 곡 하나를 빼자 깨졌다. v171 — 「세 곡 이상」도 같은 까닭으로 깨졌다.
+   재야 할 것은 곡의 개수가 아니라 「목록에서 하나를 뽑아 꽂는가」다. */
+ok("목록에서 하나를 뽑아 꽂는다", (html.match(/\/static\/bgm_[a-z]+\.mp3/g) || []).length >= 1
+   && /bgm\.setAttribute\("src", HOME_BGM\[Math\.floor\(Math\.random\(\) \* HOME_BGM\.length\)\]\)/.test(html));
 ok("꽂은 뒤 load\(\) 를 부른다", /bgm\.setAttribute\("src"[\s\S]{0,900}?bgm\.load\(\)/.test(html));
 ok("캐시버스터가 판올림을 따라간다", !/bgm_[a-z]+\.mp3\?v=11[0-5]/.test(html));
 

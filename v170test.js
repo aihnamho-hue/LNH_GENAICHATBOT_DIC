@@ -54,7 +54,7 @@ setTimeout(async () => {
   const order = [...ctl.children].map(e => e.id || e.className);
   ok("위에서부터 말하기 → 빠른 단추 → 도움·끝내기", order[0] === "pttBtn" && /quick-bar/.test(order[1]) && order[2] === "hvFoot", order.join(" / "));
   ok("도움 카드는 화면 흐름 안 — 말하기 단추 묶음 바로 위", card.nextElementSibling === ctl && /position: relative/.test(rule(".hv-scaffold")) && !/bottom:/.test(rule(".hv-scaffold")), rule(".hv-scaffold"));
-  ok("호아랑 무대가 남는 자리만큼 커지고 줄어든다", /flex: 1 1 0/.test(rule(".hv-stage-slot .stage")) && /min-height: 0/.test(rule(".hv-stage-slot .stage")));
+  ok("호아랑 무대가 남는 자리만큼 커지고 줄어든다", /flex: 0 1 calc\(/.test(rule(".hv-stage-slot .stage")) && /min-height: 0/.test(rule(".hv-stage-slot .stage")) && /116cqh/.test(css));      // v172 — 모자라면 줄고(0 1), 크기는 칸의 높이를 따른다(cqh)
   w.eval('uiLang = "en"; hvScfWanted = true; renderScaffoldItems(["시청역에 어떻게 가요?"], "", ["How do I get to City Hall?"], "en");');
   ok("표현이 오면 카드가 나온다", card.classList.contains("show"));
   ok("표현이 있으면 저절로 들어가지 않는다(빈손일 때만 4.5초)", /hvScaffoldPeek\(arr\.length \? 0 : 4500\)/.test(html) && /if \(ms\) hvScfHideTimer = setTimeout\(hvScaffoldHide, ms\)/.test(html));
@@ -215,7 +215,7 @@ setTimeout(async () => {
   console.log("── ⑧ 첫 화면 카드 · 빠른 단추 · 높임법 넛지 (저자 2026-12-27)");
   // 「HOW TO TALK WELL IN KOREAN에서... 줄바꿈이 될 정도로 길어지면 가시성이 안 좋으니까」
   const HI = w.eval("HOME_IDC"), langs = Object.keys(HI);
-  ok("카드 이름은 한 줄 — 꺾지 않고, 셋이 같은 크기로 함께 줄어든다", /white-space: nowrap/.test(rule(".hc-title")) && /font-size: var\(--hc-fs, 18px\)/.test(rule(".hc-title")) && /setProperty\("--hc-fs"/.test(w.eval("fitCards").toString()) && !/style\.fontSize/.test(w.eval("fitCards").toString()));
+  ok("카드 이름은 한 줄 — 꺾지 않고, 셋이 같은 크기로 함께 줄어든다", /white-space: nowrap/.test(rule(".hc-title")) && /font-size: var\(--hc-fs, 22px\)/.test(rule(".hc-title")) && /setProperty\("--hc-fs"/.test(w.eval("fitCards").toString()) && !/style\.fontSize/.test(w.eval("fitCards").toString()));
   ok("18개 언어 모두 이름이 짧다(「한국어」를 뺐다)", langs.length === 18 && langs.every(l => HI[l][0].length <= 26) && !langs.some(l => /한국어|Korean|韩语|韓国語|tiếng Hàn|เกาหลี|Korea|[Сс]олонгос|[Kk]orey|корей|coreano|coréen|कोरियन|ເກົາຫຼີ|ကိုရီးယား|កូរ៉េ|Корей/.test(HI[l][0])), langs.map(l => HI[l][0]).filter(x => x.length > 26).join());
   ok("무늬는 이름이 끝난 자리부터 드러난다", /max\(100% - 132px, var\(--tx, 0px\)\)/.test(rule(".home-card")));
   // 「이 도움칸도 높이를 조금 더 줄여야 함」
@@ -223,10 +223,10 @@ setTimeout(async () => {
   // 「홈 화면이 사용자의 화면에 딱 들어오면 아래에서 위로 … 딱딱딱하고 올라와야 하며, 이는 0.5초 정도」
   const hs = D.getElementById("homeScreen"), rise = () => hs.classList.contains("rise"), sec = x => +(css.match(x) || [])[1];
   const one = sec(/animation: cardRise ([\d.]+)s/), d2 = sec(/\.home-screen\.rise \.hc-rp \{ animation-delay: calc\(var\(--rise-wait, 0s\) \+ ([\d.]+)s/), d3 = sec(/\.home-screen\.rise \.hc-free \{ animation-delay: calc\(var\(--rise-wait, 0s\) \+ ([\d.]+)s/);
-  ok(`카드 셋이 차례로 올라온다 — 0 · ${d2} · ${d3}초에 출발, 모두 ${(d3 + one).toFixed(2)}초`, d2 > 0 && d3 > d2 && Math.abs(d3 + one - 0.5) < 0.06 && /0% \{ opacity: 0; transform: translateY\(\d+px\); \}/.test(css.match(/@keyframes cardRise \{[^@]*?\} \}/)[0]));
+  ok(`카드 셋이 차례로 올라온다 — 0 · ${d2} · ${d3}초에 출발, 모두 ${(d3 + one).toFixed(2)}초`, d2 > 0 && d3 > d2 && Math.abs(d3 + one - 1) < 0.08 && /0% \{ opacity: 0; transform: translateY\(\d+px\); \}/.test(css.match(/@keyframes cardRise \{[^@]*?\} \}/)[0]));
   ok("움직임 줄이기 설정이면 그냥 보인다", /@media \(prefers-reduced-motion: reduce\) \{ \.home-screen\.rise \.home-card \{ animation: none; \} \}/.test(css));
-  D.querySelectorAll(".lang-overlay, .inapp-gate").forEach(e => e.classList.add("hidden")); D.querySelectorAll(".splash").forEach(e => e.remove()); await wait(700);
-  D.body.dataset.screen = "chat"; await wait(10); w.eval("goHome()"); await wait(10); ok("대화를 마치고 홈에 오면 올라온다", rise()); await wait(700); ok("다 올라오면 표시를 뗀다(누를 때의 움직임을 막지 않게)", !rise());
+  D.querySelectorAll(".lang-overlay, .inapp-gate").forEach(e => e.classList.add("hidden")); D.querySelectorAll(".splash").forEach(e => e.remove()); await wait(1300);
+  D.body.dataset.screen = "chat"; await wait(10); w.eval("goHome()"); await wait(10); ok("대화를 마치고 홈에 오면 올라온다", rise()); await wait(1300); ok("다 올라오면 표시를 뗀다(누를 때의 움직임을 막지 않게)", !rise());
   w.eval("openSettings()"); await wait(10); D.getElementById("setOverlay").classList.add("hidden"); await wait(10); ok("작은 창(설정)을 닫을 때는 다시 돌지 않는다", !rise());
   D.body.dataset.screen = "chat"; await wait(10); D.getElementById("langOverlay").classList.remove("hidden"); w.eval("goHome()"); await wait(10); const held = !rise(); D.getElementById("langOverlay").classList.add("hidden"); await wait(10); ok("첫 설정 창이 떠 있으면 닫힐 때까지 기다렸다 올라온다", held && rise());
   // 「사용자가 이를 어겼을 시에 호아랑이 옆에서 튀어나오는 넛지로 알려주는 걸로 합시다」
@@ -250,17 +250,36 @@ setTimeout(async () => {
   ok("PC 첫 화면은 좌우로 나뉜다 — 뒤에 오는 기본 규칙에 지지 않게 .home-bg 를 붙였다", /@media \(min-width: 1000px\) \{[\s\S]{0,900}?\.home-bg \.hb-main \{ left: 34%; top: 50%;/.test(css));
 
   console.log("── ⑨ 첫 화면 영상은 원래 화질 (저자: 「맞으면 원래 화질 원본으로 넣어둘것」)");
-  const vids = ["home_loop", "home_loop_gyeonghoeru", "home_loop_nodeul"].map(n => { const b = fs.readFileSync("static/" + n + ".mp4"), i = b.indexOf("avc1", b.indexOf("stsd")); return { n, kb: b.length >> 10, wd: b.readUInt16BE(i + 28), ht: b.readUInt16BE(i + 30), fast: b.indexOf("moov") < b.indexOf("mdat"), jpg: fs.existsSync("static/" + n + ".jpg"), snd: b.includes("mp4a") }; });
-  ok("셋 다 원본과 같은 720×1280 — " + vids.map(x => (x.kb / 1024).toFixed(1) + "MB").join(" · "), vids.every(x => x.wd === 720 && x.ht === 1280 && x.jpg), JSON.stringify(vids));
+  const vids = ["home_loop", "home_loop_gyeonghoeru"].map(n => { const b = fs.readFileSync("static/" + n + ".mp4"), i = b.indexOf("avc1", b.indexOf("stsd")); return { n, kb: b.length >> 10, wd: b.readUInt16BE(i + 28), ht: b.readUInt16BE(i + 30), fast: b.indexOf("moov") < b.indexOf("mdat"), jpg: fs.existsSync("static/" + n + ".jpg"), snd: b.includes("mp4a") }; });
+  ok("모두 원본과 같은 720×1280 — " + vids.map(x => (x.kb / 1024).toFixed(1) + "MB").join(" · "), vids.every(x => x.wd === 720 && x.ht === 1280 && x.jpg), JSON.stringify(vids));
   ok("다 받기 전에 틀 수 있다(faststart) · 소리는 없다 · 한 편 8MB 아래", vids.every(x => x.fast && !x.snd && x.kb < 8192), JSON.stringify(vids));
   const hv0 = D.getElementById("homeLoop"), tag = html.match(/<video class="hb-main"[^>]*>/)[0];
   ok("켜자마자 하나만 뽑아 받는다(기본 영상을 받다가 바꾸지 않는다)", !/ src=/.test(tag) && /\/static\/home_loop\w*\.mp4\?v=170$/.test(hv0.src) && hv0.poster.replace(".jpg", ".mp4") === hv0.src, tag + " " + hv0.src);
   ok("주소에 앱 판이 아니라 영상 판을 단다(앱을 고칠 때마다 다시 받지 않게)", /const LOOP_VER = "\?v=\d+"/.test(html) && !/home_loop\.mp4\?v=" \+ encodeURIComponent\(APP_VERSION\)/.test(html));
   w.eval("window.__ps = 0; document.getElementById('homeLoop').pause = () => { window.__ps++; }; setScreen('home'); setScreen('chat');"); ok("대화하는 동안에는 멈춘다", w.__ps === 1); w.eval("setScreen('home')");
 
+  console.log("── ⑩ 저자가 뺀 것 (v171)");
+  ok("노들섬 영상을 부르지 않는다 — 홈으로 서른 번 돌아와도", !/home_loop_nodeul/.test(html) && (() => { const s = new Set(); for (let i = 0; i < 30; i++) { w.eval("setScreen('chat'); setScreen('home')"); s.add(hv0.src.replace(/.*\/static\/|\?.*/g, "")); } return s.size === 2 && [...s].every(x => /^home_loop(_gyeonghoeru)?\.mp4$/.test(x)); })(), hv0.src);
+  ok("홈 노래는 「단화」 한 곡이고 파일이 있다", /\/static\/bgm_danhwa\.mp3\?v=\d+$/.test(D.getElementById("bgm").src) && fs.existsSync("static/bgm_danhwa.mp3"), D.getElementById("bgm").src);
+  ok("뺀 파일이 static/ 에 남아 있지 않다", !["home_loop_nodeul.mp4", "home_loop_nodeul.jpg", "bgm_hanok.mp3", "bgm.mp3", "bgm_bird.mp3", "bgm_spring.mp3", "bgm_rain.mp3"].some(f => fs.existsSync("static/" + f)));
+  // 서비스워커를 떼어 와 가짜 창고·가짜 서버로 돌려 본다
+  const store = new Map(), on = {}, net = { st: 200, off: false }; let calls = 0;
+  const cache = { put: async (q, r) => { store.set(q.url, r); }, addAll: async () => {} };
+  const resp = (st) => ({ status: st, clone() { return { status: st, copy: true }; } });
+  new Function("self", "caches", "fetch", fs.readFileSync("static/sw.js", "utf8"))({ addEventListener: (k, f) => { on[k] = f; }, skipWaiting() {}, clients: { claim() {} }, registration: {} },
+    { open: async () => cache, match: async (q) => store.get(q.url), keys: async () => [], delete: async () => {} }, async () => { calls++; if (net.off) throw new Error("offline"); return resp(net.st); });
+  const ask = async (u, st) => { net.st = st; net.off = st === 0; let p; on.fetch({ request: { url: "https://x" + u, method: "GET" }, respondWith(q) { p = q; } }); const r = await p; await new Promise(z => setTimeout(z, 0)); return r && r.status; };
+  (async () => {
+    const S1 = "/static/bgm_danhwa.mp3?v=133", I1 = "/static/icon-192.png?v=85", got = [];
+    got.push(await ask(S1, 502), await ask(S1, 404), await ask(S1, 206), store.size);          // 탈이 난 답·조각은 그대로 돌려주되 담지 않는다
+    got.push(await ask(S1, 200), store.size); const c0 = calls; got.push(await ask(S1, 502), calls - c0);      // 제대로 온 뒤로는 창고에서 꺼낸다
+    got.push(await ask(I1, 200), await ask(I1, 502), await ask(I1, 0));                          // 그림: 탈이 난 답이 좋은 사본을 덮지 않는다 → 끊겨도 나온다
+    ok("기기에는 제대로 온 파일만 담아 둔다 — 서버가 다시 켜지는 사이의 탈(502)을 담아 두지 않는다", JSON.stringify(got) === JSON.stringify([502, 404, 206, 0, 200, 1, 200, 0, 200, 502, 200]), JSON.stringify(got));
+    fin();
+  })();
+
   const verOf = (s, re) => { const m = s.match(re); return m ? +m[1] : 0; };
   ok("화면 버전 v170 이상", verOf(html, /const APP_VERSION = "v(\d+) \(/) >= 170);
   ok("캐시 이름 hoarang-v170 이상", verOf(fs.readFileSync("static/sw.js", "utf8"), /const CACHE_NAME = 'hoarang-v(\d+)';/) >= 170);
-  console.log("\n" + (bad || err ? "💥 " + (bad + err) + "건 실패" : "✅ 모두 통과"));
-  process.exit(bad || err ? 1 : 0);
+  function fin() { console.log("\n" + (bad || err ? "💥 " + (bad + err) + "건 실패" : "✅ 모두 통과")); process.exit(bad || err ? 1 : 0); }
 }, 500);

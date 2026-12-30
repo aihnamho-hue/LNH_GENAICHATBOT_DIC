@@ -30,8 +30,8 @@ load_dotenv()
 
 # 배포 확인용 버전 — 화면 좌측 상태줄과 서버 로그에 표시됨 (버전 올릴 때 날짜도 갱신!)
 # ※ 변경 이력은 개발일지_CHANGELOG.md에 버전·날짜별로 기록할 것 (박사 논문 개발 기록용)
-APP_VERSION = "v170"
-APP_DATE = "2026-08-17"
+APP_VERSION = "v172"
+APP_DATE = "2026-12-31"
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
@@ -5065,11 +5065,15 @@ async def assetlinks():
     }]
 
 
+# ★ v171 — 저자가 앞으로 넣지 않기로 한 영상(2026-12-30). 깃헙에 파일이 남아 있어도 내보내지 않는다.
+HOME_LOOP_OFF = {"home_loop_nodeul"}
+
+
 @app.get("/home-loops")
 async def home_loops():
     """홈 배경으로 쓸 루프 영상 목록.
 
-    static/ 안의 `home_loop*.mp4`를 그대로 훑어서 돌려준다.
+    static/ 안의 `home_loop*.mp4`를 그대로 훑어서 돌려준다(HOME_LOOP_OFF 는 뺀다).
     새 영상을 만들면 파일만 넣으면 되고 코드는 고칠 필요가 없다.
     같은 이름의 .jpg가 있으면 포스터(흐린 배경막)로 함께 쓴다.
     """
@@ -5077,6 +5081,8 @@ async def home_loops():
     try:
         d = Path("static")
         for p in sorted(d.glob("home_loop*.mp4")):
+            if p.stem in HOME_LOOP_OFF:
+                continue
             jpg = p.with_suffix(".jpg")
             out.append({
                 "mp4": f"/static/{p.name}",
@@ -5275,6 +5281,17 @@ async def consent_doc(request: Request):
 </body></html>"""
 
 
+def _static_missing(html: str) -> dict:
+    """★ v171 — 화면이 이름을 적어 부르는 파일 가운데 서버(깃헙)에 없는 것.
+
+    저자가 깃헙에서 노래 두 곡을 지웠는데 화면의 목록에는 남아 있었다. 홈을 두 번 열면 한 번은
+    소리가 안 났고, 석 달 넘게 아무도 몰랐다. 내 컴퓨터의 static/ 과 깃헙의 static/ 은 다를 수 있으므로
+    올린 뒤에 서버가 스스로 세는 수밖에 없다. missing 이 비어 있으면 정상이다.
+    """
+    want = sorted(set(re.findall(r"/(static/[\w\-./]+\.(?:mp3|mp4|jpe?g|png|webp|gif|svg|json|js|woff2|css))", html)))
+    return {"want": len(want), "missing": [w for w in want if not Path(w).is_file()][:20]}
+
+
 @app.get("/version")
 async def version_check():
     """서버 코드와 화면 파일의 버전이 서로 맞는지 한눈에 확인한다.
@@ -5283,11 +5300,12 @@ async def version_check():
     화면은 옛날 것이 돈다. 그 사고를 다시 겪지 않으려고 만든 자리다.
     배포 후 이 주소를 열어 match 가 true 인지만 보면 된다.
     """
-    tpl = ""
+    tpl, files = "", {}
     try:
         t = Path(f"templates/{_BASE_TEMPLATE}").read_text(encoding="utf-8", errors="ignore")
         m = re.search(r'APP_VERSION = "(v\d+)', t)
         tpl = m.group(1) if m else ""
+        files = _static_missing(t)
     except Exception:
         pass
     return {
@@ -5298,6 +5316,7 @@ async def version_check():
         "base": _BASE_TEMPLATE,         # 원본 파일 이름
         "patched": TEMPLATE_NAME == "_runtime.html",   # true = 화면 파일이 낡아 응급 패치 중
         "match": (tpl == APP_VERSION),  # ★ 이게 false 면 화면 파일이 안 올라간 것
+        "files": files,                 # ★ v171 — missing 에 이름이 있으면 깃헙에 그 파일이 없는 것
         "date": APP_DATE,
         "sessions": _active_sessions,
         "max_sessions": MAX_CONCURRENT_SESSIONS,

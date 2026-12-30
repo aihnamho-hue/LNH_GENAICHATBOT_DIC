@@ -736,9 +736,12 @@ ok("미리", "넛지의 qid 도 밑천이 된다", "빈손일 때 이 문형으�
 
 print("\n──── 홈 배경음·페이더 초기값 (v122) ────")
 _bgm = re.search(r"const HOME_BGM = \[(.*?)\];", HT, re.S).group(1)
-ok("소리", "빗소리 곡을 뺐다", "bgm_rain" not in _bgm)
-ok("소리", "그래도 여러 곡이 남아 있다", len(re.findall(r"/static/bgm_\w+\.mp3", _bgm)) >= 3,
+ok("소리", "저자가 뺀 곡이 없다(마마무마마 · 휘파람새 · 봄 아침 · 빗소리)",
+   not re.search(r"bgm_(hanok|bird|spring|rain)|/bgm\.mp3", _bgm))
+ok("소리", "홈 배경음이 남아 있다", len(re.findall(r"/static/bgm_\w+\.mp3", _bgm)) >= 1,
    len(re.findall(r"/static/bgm_\w+\.mp3", _bgm)))
+ok("영상", "저자가 뺀 노들섬이 없다 — 깃헙에 파일이 남아 있어도 서버가 내보내지 않는다 (v171)",
+   "home_loop_nodeul" not in HT and 'HOME_LOOP_OFF = {"home_loop_nodeul"}' in PY and "if p.stem in HOME_LOOP_OFF:" in PY)
 ok("스타일", "자유 대화 도와주기 초기값 「많이」",
    'id="scafSlider" min="0" max="3" value="3"' in HT)
 ok("넛지", "호아랑이 드나드는 시간을 늘렸다", "transition: transform 1s cubic-bezier" in HT)
